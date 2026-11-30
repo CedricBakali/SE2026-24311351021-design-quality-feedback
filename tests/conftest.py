@@ -49,7 +49,11 @@ def test_app(tmp_db, tmp_path, monkeypatch):
     uploads = tmp_path / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(module, "UPLOAD_DIR", str(uploads))
-
+    # The admin delete route resolves uploads from its own module (it
+    # cannot import app.py without a cycle), so point that copy at the
+    # same temp folder.
+    from app.routes import admin as admin_routes
+    monkeypatch.setattr(admin_routes, "UPLOAD_DIR", str(uploads))
     return module.app
 
 

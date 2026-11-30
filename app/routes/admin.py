@@ -6,14 +6,26 @@ hiding links in HTML is never the only protection.
 """
 from __future__ import annotations
 
+import os
+
 from flask import Blueprint, abort, flash, redirect, render_template, session, url_for
 
 from app.models import database
-from app.models.user import get_user_by_id, set_user_active
+from app.models.user import (
+    delete_user_account,
+    get_user_by_id,
+    set_user_active,
+)
 from app.routes.auth import admin_required, login_required
 
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+# Same folder app.py writes uploads into, resolved from this file the
+# same way training.py does (three levels up: app/routes -> app -> root).
+# Kept as a module constant so tests can point it at a temp folder.
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+UPLOAD_DIR = os.path.join(PROJECT_ROOT, "static", "uploads")
 
 
 @admin_bp.route("/")
@@ -70,3 +82,63 @@ def toggle_user(user_id: int):
         + ("enabled." if not user["is_active"] else "disabled.")
     )
     return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@admin_bp.route("/users/<int:user_id>/delete", methods=["POST"])
+@login_required
+@admin_required
+def delete_user(user_id: int):
+    """Permanently delete an account, its assessments and its uploads.
+
+    Mirrors toggle_user: an administrator cannot delete their own
+    account, an unknown id is a 404, and the outcome is flashed back
+    to the users list (the detail page no longer exists afterwards).
+    """
+    if user_id == session.get("user_id"):
+        flash("You cannot delete your own admin account.")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    user = get_user_by_id(user_id)
+    if user is None:
+        abort(404)
+
+    # The assessment rows go with the account through ON DELETE CASCADE;
+    # the stored design files (and any human label keyed to them) must
+    # be removed by hand.
+    image_paths = delete_user_account(user_id)
+    removed = _remove_uploads(image_paths)
+    for rel in image_paths:
+        database.delete_label(rel)
+
+    if image_paths:
+        flash(
+            f"Account {user['email']} and its {len(image_paths)} "
+            f"assessment{'' if len(image_paths) == 1 else 's'} deleted "
+            f"({removed} design file{'s' if removed != 1 else ''} removed)."
+        )
+    else:
+        flash(f"Account {user['email']} deleted.")
+    return redirect(url_for("admin.users"))
+
+
+def _remove_uploads(image_paths: list[str]) -> int:
+    """Delete the stored design files of a removed account.
+
+    Only bare file names inside the upload folder are ever touched -
+    the same guard the static download routes use - and a file that
+    no longer exists counts as already removed.
+    """
+    root = os.path.realpath(UPLOAD_DIR)
+    removed = 0
+    for rel in image_paths:
+        name = rel.replace("\\", "/").rsplit("/", 1)[-1]
+        if not name:
+            continue
+        path = os.path.realpath(os.path.join(root, name))
+        if not path.startswith(root + os.sep):
+            continue
+        try:
+            os.remove(path)
+            removed += 1
+        except OSError:
+            continue
+    return removed

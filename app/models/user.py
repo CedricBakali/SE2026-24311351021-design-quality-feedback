@@ -232,6 +232,53 @@ def set_user_active(user_id: int, active: bool) -> bool:
 
 
 # =========================================================
+# DELETE ACCOUNT (ADMIN)
+# =========================================================
+
+def delete_user_account(user_id: int) -> list[str]:
+    """
+    Permanently delete a user account.
+
+    The schema declares the analyses foreign key with ON DELETE CASCADE
+    and the connection enables foreign key enforcement, so the account's
+    assessment records are removed in the same transaction - no
+    orphaned row can be left pointing at an account that no longer
+    exists.
+
+    Returns:
+        list[str]: the stored upload paths (static/uploads/...) that
+        belonged to this account, so the caller can remove the files
+        from disk as well.
+    """
+
+    with get_connection() as conn:
+
+        rows = conn.execute(
+            """
+            SELECT image_path
+            FROM analyses
+            WHERE user_id = ?
+            """,
+            (user_id,)
+        ).fetchall()
+
+        cursor = conn.execute(
+            "DELETE FROM users WHERE id = ?",
+            (user_id,)
+        )
+
+        if cursor.rowcount == 0:
+            return []
+
+        # dict.fromkeys keeps the order while dropping duplicates: two
+        # assessments can never share a file (each upload gets its own
+        # uuid name) but the guard costs nothing.
+        return list(dict.fromkeys(
+            row["image_path"] for row in rows if row["image_path"]
+        ))
+
+
+# =========================================================
 # UPDATE PASSWORD (OWN ACCOUNT)
 # =========================================================
 

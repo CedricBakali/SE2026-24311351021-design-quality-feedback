@@ -129,3 +129,7 @@ body { background: #eef1f6; }
 .admin-detail .btn-warn:hover { background: #b91c1c; }
 .admin-detail .btn-ok { background: #16a34a; color: #fff; }
 .admin-detail .btn-ok:hover { background: #15803d; }
+/* irreversible: darker than btn-warn so it reads as the final step */
+.admin-detail .btn-delete { background: #7f1d1d; color: #fff; }
+.admin-detail .btn-delete:hover { background: #601414; }
+.admin-detail .delete-form { margin-top: 10px; }

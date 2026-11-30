@@ -28,12 +28,12 @@ Supporting `app/ai/` (`clip_analyzer.py` and `nima_analyzer.py` — both live; `
 - Eight-principle assessment: Contrast, Color Harmony, Typography, Alignment, White Space, Readability (composite), Layout, Visual Hierarchy.
 - Scoring (`app/services/scoring.py`): overall = mean of categories, fixed A–E bands — recomputable by hand.
 - Feedback (`app/services/feedback.py`): score ≥ 75 → strength, < 60 → weakness, suggestions ordered weakest-first.
-- Admin: separate `/admin/` dashboard (stats, recent activity), user list, per-user detail, enable/disable accounts; all role-guarded backend-side.
+- Admin: separate `/admin/` dashboard (stats, recent activity), user list, per-user detail, enable/disable accounts, permanent account deletion (assessments cascade, stored design files removed); all role-guarded backend-side.
 - Persistence: `users` and `analyses` tables, per-user isolation (`WHERE user_id = ?`), last-30 history.
 - Dashboard: total designs, assessments completed, average score, recent assessments — all from the database.
 - Reports: simple-English result page with the Design Quality Score and the AI Visual Assessment kept apart, a collapsible Technical AI Details block, a Full Report, a Print / Save-as-PDF button (`@media print` styles in `result.css` / `report.css`), and a Download Report button that builds a genuine `application/pdf` file with ReportLab - keeping the computer-vision, CLIP and NIMA components separately labelled.
 - Security: hashed passwords, server-side role checks, session-bound CSRF tokens on every form, per-owner access control on `/static/uploads/`, random persisted secret key, debug mode off by default.
-- Tests: `pytest tests/` — 128 tests (analysis, auth, scoring/feedback, upload + isolation, report wording, CLIP, NIMA real inference, security, upload privacy, CSRF) on an isolated temp DB.
+- Tests: `pytest tests/` — 295 tests (analysis, auth, scoring/feedback, upload + isolation, combined scoring, PDF report, suitability, plain language, report wording, CLIP, NIMA real inference, migrations, page rendering, role visibility, security, upload privacy, CSRF, admin account deletion) on an isolated temp DB.
 
 ## 2. Architecture
 
@@ -51,7 +51,7 @@ Browser (Jinja templates in app/templates/)
   - `app/routes/auth.py` — `/register`, `/login`, `/logout`, `login_required`, `admin_required`.
   - `app/routes/dashboard.py` — `/dashboard` (user info + history + stats from DB).
   - `app/routes/analysis.py` — no routes (single `/analyze` lives in `app.py`); keeps `allowed_file()` helper.
-  - `app/routes/admin.py` — `/admin/` (stats + activity), `/admin/users`, `/admin/users/<id>`, toggle active flag.
+  - `app/routes/admin.py` — `/admin/` (stats + activity), `/admin/users`, `/admin/users/<id>`, toggle active flag, delete account.
 - Analysis orchestrator: `analyze_image(path)` in `app/services/analysis.py` — `load_image()` (downscale to max 1000px) → `dominant_colors(k=5)` → 8 scorers → `compute_overall()` → `grade_for()`.
 - DB layer: `app/models/database.py` — `get_connection()`, `init_db()`, `save_analysis()`, `get_history()`, `get_analysis()`; `app/models/user.py` — `create_user()`, `get_user_by_email/id`, `hash/check_password` via Werkzeug.
 
@@ -90,7 +90,7 @@ app/cv/                 # preprocessing.py, feature_extraction.py (shared image 
 app/ai/                 # clip_analyzer.py + nima_analyzer.py (live), model_manager/model_loader/aesthetic_analyzer (helpers), vlm_analyzer.py (empty)
 app/templates/          # auth/, dashboard/, analysis/result.html + report.html, history/, admin/, profile/, partials/
 static/                 # css/, images/, uploads/ (gitignored)
-tests/                  # conftest.py + 11 test modules (128 tests, isolated temp DB)
+tests/                  # conftest.py + 21 test modules (295 tests, isolated temp DB)
 ```
 
 ## 6. Data Model (SQLite)

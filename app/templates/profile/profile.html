@@ -100,14 +100,6 @@
                             DESIGNS ANALYSED
                         </span>
 
-                        <div class="stat-icon blue">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                                <path d="m3 16 5-5 4 4 3-3 6 6"></path>
-                            </svg>
-                        </div>
-
                     </div>
 
                     <div class="stat-number">
@@ -129,24 +121,19 @@
                             AVERAGE SCORE
                         </span>
 
-                        <div class="stat-icon green">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 19 10 13"></path>
-                                <path d="M10 13V6"></path>
-                                <path d="M10 13h7"></path>
-                                <path d="m14 10 3 3 4-6"></path>
-                            </svg>
-                        </div>
-
                     </div>
 
                     <div class="stat-number">
-                        {% if stats.average is not none %}{{ stats.average }}{% else %}&#8212;{% endif %}
+                        {% if stats.combined_average is not none %}{{ stats.combined_average }}{% else %}&#8212;{% endif %}
                     </div>
 
                     <p>
-                        Overall design quality
+                        Average combined score
+                        {% if stats.unscored %}
+                        <br><span class="stat-note">{{ stats.unscored }} earlier
+                        assessment{{ 's' if stats.unscored != 1 else '' }}
+                        predate combined scoring</span>
+                        {% endif %}
                     </p>
 
                 </div>
@@ -160,25 +147,14 @@
                             BEST SCORE
                         </span>
 
-                        <div class="stat-icon purple">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M8 21h8"></path>
-                                <path d="M12 17v4"></path>
-                                <path d="M7 4h10v5a5 5 0 0 1-10 0z"></path>
-                                <path d="M17 5h3v2a3 3 0 0 1-3 3"></path>
-                                <path d="M7 5H4v2a3 3 0 0 0 3 3"></path>
-                            </svg>
-                        </div>
-
                     </div>
 
                     <div class="stat-number">
-                        {% if stats.best is not none %}{{ stats.best }}{% else %}&#8212;{% endif %}
+                        {% if stats.combined_best is not none %}{{ stats.combined_best }}{% else %}&#8212;{% endif %}
                     </div>
 
                     <p>
-                        Highest quality design
+                        Highest combined score
                     </p>
 
                 </div>
@@ -191,14 +167,6 @@
                         <span class="stat-label">
                             LAST ACTIVITY
                         </span>
-
-                        <div class="stat-icon orange">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="9"></circle>
-                                <path d="M12 7v5l3 2"></path>
-                            </svg>
-                        </div>
 
                     </div>
 
@@ -227,7 +195,7 @@
 
                     <div class="card-heading">
 
-                        <h2>My Grade Breakdown</h2>
+                        <h2>My Quality Level Breakdown</h2>
 
                         <a href="{{ url_for('history') }}">
                             View all
@@ -235,23 +203,29 @@
 
                     </div>
 
-                    {% if stats.grades %}
+                    {% if stats.levels %}
                     <ul class="grade-list">
-                        {% for grade, n in stats.grades.items() %}
+                        {% for level, n in stats.levels.items() %}
                         <li>
-                            <span class="grade-badge grade-{{ grade[0]|lower }}">{{ grade }}</span>
+                            <span class="level-badge level-{{ level|lower|replace(' ', '-') }}">{{ level }}</span>
                             <span class="grade-count">{{ n }} design{{ 's' if n != 1 }}</span>
                             <span class="grade-bar">
                                 <span class="grade-fill"
-                                      style="width: {{ (n / stats.total * 100)|round }}%"></span>
+                                      style="width: {{ (n / stats.combined_count * 100)|round }}%"></span>
                             </span>
                         </li>
                         {% endfor %}
                     </ul>
+                    {% if stats.unscored %}
+                    <p class="stat-note">{{ stats.unscored }} earlier
+                       assessment{{ 's' if stats.unscored != 1 else '' }}
+                       predate combined scoring and are not counted here.</p>
+                    {% endif %}
                     {% else %}
                     <div class="empty-state">
-                        <h3>No grades yet</h3>
-                        <p>Analyse a design and your grades will appear here.</p>
+                        <h3>No quality levels yet</h3>
+                        <p>Analyse a design and your quality levels will
+                           appear here.</p>
                     </div>
                     {% endif %}
 
@@ -335,10 +309,16 @@
                             {{ rec['filename'] }}
                         </a>
                         <span class="mini-score">
-                            {{ rec['overall'] }}/100
-                            <span class="grade-badge grade-{{ rec['grade'][0]|lower }}">
-                                {{ rec['grade'] }}
+                            {% if rec['combined_score'] is not none %}
+                            {{ rec['combined_score'] }}/100
+                            {% if rec['combined_level'] %}
+                            <span class="level-badge level-{{ rec['combined_level']|lower|replace(' ', '-') }}">
+                                {{ rec['combined_level'] }}
                             </span>
+                            {% endif %}
+                            {% else %}
+                            &#8212; <span class="muted">no combined score</span>
+                            {% endif %}
                         </span>
                         <span class="mini-date">{{ rec['created_at'][:10] }}</span>
                     </li>

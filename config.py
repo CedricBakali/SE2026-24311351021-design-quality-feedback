@@ -63,6 +63,44 @@ def resolve_secret_key() -> str:
     return key
 
 
+# ---------------------------------------------------------------------------
+# Combined quality score (0-100)
+# ---------------------------------------------------------------------------
+# Provisional weighting for the single combined score. These three numbers
+# are the ONE place the blend is defined: app/services/combined.py reads
+# them through combined_weights() and nothing else hard-codes a weight.
+#
+# They are provisional pending the supervisor's review and are deliberately
+# overridable by environment variable so a re-weighting needs no code edit:
+#
+#   DESIGNSCORE_W_CV / DESIGNSCORE_W_CLIP / DESIGNSCORE_W_NIMA
+#
+# The three values are normalised to sum to 1.0 at read time, so they do
+# not have to add up exactly - a single component can also be set to 0 to
+# drop it from the blend.
+COMBINED_WEIGHTS = {
+    "cv": float(os.environ.get("DESIGNSCORE_W_CV", "0.50")),
+    "clip": float(os.environ.get("DESIGNSCORE_W_CLIP", "0.25")),
+    "nima": float(os.environ.get("DESIGNSCORE_W_NIMA", "0.25")),
+}
+
+
+def combined_weights() -> dict:
+    """The combined-score weights, normalised to sum to 1.0.
+
+    Negative weights are clamped to 0 (a weight can exclude a component,
+    it can never subtract from the score). If every weight is 0 or
+    negative the caller falls back to an equal split across whichever
+    components are actually available.
+    """
+    out = {key: max(0.0, float(value))
+           for key, value in COMBINED_WEIGHTS.items()}
+    total = sum(out.values())
+    if total <= 0:
+        return out
+    return {key: value / total for key, value in out.items()}
+
+
 def debug_enabled() -> bool:
     """True only when FLASK_DEBUG explicitly asks for the Werkzeug debugger.
 

@@ -239,7 +239,7 @@ body {
     .doc-kind { color: #6b7280; }
 
     /* navigation, buttons and technical controls never go on paper */
-    .no-print, .doc-actions, .tech { display: none !important; }
+    .no-print, .doc-actions { display: none !important; }
 
     /* keep the colours that carry meaning (scores, bars, palette) */
     .score-card, .grade, .band, .bar, .bar i, .palette span {
@@ -251,3 +251,57 @@ body {
     .doc-preview { max-height: 260px; }
     a { text-decoration: none; color: inherit; }
 }
+
+/* =========================================================================
+   Combined score - the one number the document leads with.
+   ========================================================================= */
+.doc-score {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px;
+  margin: 4px 0 6px;
+}
+.doc-score .score-num { font-size: 46px; font-weight: 800; line-height: 1;
+                        color: #111827; }
+.doc-score .score-num .den { font-size: 16px; color: #6b7280; font-weight: 600; }
+.doc-score .score-num.none { color: #9ca3af; }
+
+/* Quality level pill. */
+.level-badge {
+  display: inline-block; padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; background: #f3f4f6; color: #374151;
+}
+.level-excellent         { background: #dcfce7; color: #166534; }
+.level-very-good         { background: #dcfce7; color: #166534; }
+.level-good              { background: #dbeafe; color: #1e40af; }
+.level-fair              { background: #fef3c7; color: #92400e; }
+.level-needs-improvement { background: #fee2e2; color: #991b1b; }
+
+.partial-badge {
+  display: inline-block; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; background: #eff6ff; color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* =========================================================================
+   Usage suitability outcomes.
+   ========================================================================= */
+.outcome-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  background: #f3f4f6; color: #374151;
+}
+.outcome-suitable                   { background: #dcfce7; color: #166534; }
+.outcome-suitable-with-improvements { background: #fef3c7; color: #92400e; }
+.outcome-needs-technical-checking   { background: #dbeafe; color: #1e40af; }
+.outcome-not-recommended            { background: #fee2e2; color: #991b1b; }
+.doc-table td.note { line-height: 1.55; }
+
+/* =========================================================================
+   Recommendation box.
+   ========================================================================= */
+.doc-block.reco { background: #f8fafc; border-left: 4px solid #94a3b8;
+                  border-radius: 8px; padding: 14px 18px; }
+.reco-text { font-size: 15px; line-height: 1.65; color: #111827; margin: 0; }
+
+/* Technical block (administrators only - role-gated at render time). */
+.tech h3 { font-size: 13.5px; margin: 18px 0 8px; text-transform: uppercase;
+           letter-spacing: .04em; color: #6b7280; }

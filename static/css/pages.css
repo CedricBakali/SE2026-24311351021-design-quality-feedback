@@ -384,3 +384,31 @@ a.user-avatar {
     .mini-list li { grid-template-columns: 1fr auto; }
     .mini-date { display: none; }
 }
+
+/* ---------------------------------------------------------------------------
+   Combined score on a design tile. An assessment saved before combined
+   scoring has no stored number, so it shows an em dash plus that wording
+   instead of a score that was never calculated for it.
+   --------------------------------------------------------------------------- */
+.design-score .score-empty { color: #cbd5e1; font-weight: 700; }
+.design-score .level-badge {
+  display: inline-block; padding: 3px 9px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; background: #f3f4f6; color: #374151;
+  margin-left: 4px;
+}
+.level-excellent         { background: #dcfce7; color: #166534; }
+.level-very-good         { background: #dcfce7; color: #166534; }
+.level-good              { background: #dbeafe; color: #1e40af; }
+.level-fair              { background: #fef3c7; color: #92400e; }
+.level-needs-improvement { background: #fee2e2; color: #991b1b; }
+
+.design-use {
+  color: #0f766e; background: #ccfbf1; border-radius: 999px;
+  padding: 2px 9px; font-size: 11.5px; font-weight: 700;
+}
+.mini-score .level-badge {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; background: #f3f4f6; color: #374151;
+}
+.mini-score .muted { color: #94a3b8; font-size: 12px; font-weight: 500; }
+.stat-note { font-size: 12px; color: #94a3b8; line-height: 1.5; }

@@ -32,3 +32,13 @@ timm==1.0.30
 # ------------------------------------------------------------------
 scikit-learn==1.9.0
 joblib==1.5.3
+
+# ------------------------------------------------------------------
+# DOWNLOADABLE REPORT - /report/<id>/download now builds a real PDF
+# (application/pdf) instead of serving the HTML report with an
+# attachment header. Pure Python, no system libraries or browser
+# required. pypdf reads the generated file back in the tests, which is
+# how they assert the PDF really contains the assessment numbers.
+# ------------------------------------------------------------------
+reportlab==5.1.0
+pypdf==6.21.4

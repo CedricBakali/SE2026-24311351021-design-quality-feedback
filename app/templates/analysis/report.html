@@ -53,121 +53,176 @@
   </section>
 
   {# ---------------------------------------------------------------- #}
-  {# 2. The two scores, side by side                                   #}
+  {# 2. ONE combined score - the only score an ordinary reader sees     #}
   {# ---------------------------------------------------------------- #}
   <section class="doc-block">
-    <h2>Scores at a Glance</h2>
-    <div class="score-pair">
-
-      <div class="score-card">
-        <span class="score-label">Design Quality Score</span>
-        <span class="score-num">{{ r.overall }}/100</span>
-        <span class="grade g-{{ r.grade[0]|lower }}">{{ r.grade }}</span>
-        <p class="score-note">How well your design follows the eight design
-          principles: colour, contrast, alignment, typography, white space,
-          layout, readability and visual hierarchy.</p>
-      </div>
-
-      <div class="score-card ai ai-panel">
-        <span class="score-label">AI Aesthetic Opinion</span>
-        {% if ai.available %}
-        <span class="score-num">{{ ai.score }}/100</span>
-        <span class="band">{{ ai.band }}</span>
-        <p class="score-note">A separate AI opinion about the overall visual
-          impression of your design.</p>
-        {% else %}
-        <span class="score-num none">–</span>
-        <span class="band off">Not available</span>
-        <p class="score-note">The AI could not look at this design, so there
-          is no AI opinion for it.</p>
-        {% endif %}
-      </div>
-
-    </div>
-    <p class="score-note doc-note">The two scores are measured separately
-      and are never added together. The design-quality score comes from the
-      eight design principles; the AI score is a general visual opinion of
-      how the design looks.</p>
+    <h2>Overall Design Score</h2>
+    {% if combined.available %}
+    <p class="doc-score">
+      <span class="score-num">{{ combined.score }}<span class="den">/100</span></span>
+      <span class="level-badge level-{{ combined.level|lower|replace(' ', '-') }}">{{ combined.level }}</span>
+      {% if combined.partial %}
+      <span class="partial-badge">Based on {{ combined.meta.used|length }} of 3 measurements</span>
+      {% endif %}
+    </p>
+    <p class="section-sub">One score for the whole design, combining every
+      measurement that was available for this image.</p>
+    {% else %}
+    <p class="doc-score"><span class="score-num none">&#8212;</span></p>
+    <p class="section-sub">{{ combined.note }}</p>
+    {% endif %}
   </section>
 
   {# ---------------------------------------------------------------- #}
-  {# 3. Every design principle                                         #}
+  {# 3. Usage suitability                                               #}
   {# ---------------------------------------------------------------- #}
   <section class="doc-block">
-    <h2>Design Principle Scores</h2>
-    <p class="section-sub">Category scores for each principle, out of 100.</p>
+    <h2>Where This Design Will Work Best</h2>
+    {% if suit.available %}
+    <p class="section-sub">Checked automatically for every upload; no
+      purpose has to be chosen.</p>
     <table class="doc-table">
       <thead>
-        <tr><th>Principle</th><th class="num">Score</th><th>Rating</th><th>What we found</th></tr>
+        <tr><th>Use</th><th>Outcome</th><th>Why</th></tr>
       </thead>
       <tbody>
-        {% for c in r.categories %}
+        {% for c in suit.categories %}
         <tr>
           <td class="strong">{{ c.name }}</td>
-          <td class="num">{{ c.score }}</td>
-          <td>
-            <div class="bar {{ 'good' if c.score >= 75 else 'mid' if c.score >= 60 else 'low' }}"><i style="width: {{ c.score }}%"></i></div>
-          </td>
-          <td class="note">{{ c.summary }}</td>
+          <td><span class="outcome-badge outcome-{{ c.outcome|lower|replace(' ', '-') }}">{{ c.outcome }}</span></td>
+          <td class="note">{{ c.notes|join(' ') }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    <p class="muted small">File: {{ suit.description }}{% if suit.aspect %}
+      · shape {{ suit.aspect }}{% endif %}</p>
+    <p class="muted small">{{ suit.disclaimer }}</p>
+    {% else %}
+    <p class="muted">{{ suit.note }}</p>
+    {% endif %}
   </section>
 
   {# ---------------------------------------------------------------- #}
-  {# 4. Feedback                                                       #}
+  {# 4. Plain-English feedback                                          #}
   {# ---------------------------------------------------------------- #}
   <section class="doc-block">
-    <h2>Strengths</h2>
-    <p class="section-sub">What your design already does well.</p>
-    {% if fb.strengths %}
+    <h2>What Is Working Well</h2>
+    <p class="section-sub">{{ plain.summary }}</p>
+    {% if plain.positives %}
     <ul class="doc-list good">
-      {% for s in fb.strengths %}
-      <li><strong>{{ s.name }} — {{ s.score }}/100</strong><br>{{ s.summary }}</li>
+      {% for p in plain.positives %}
+      <li><strong>{{ p.label }}</strong><br>{{ p.text }}</li>
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted">No principle reached the strength mark this time.</p>
+    <p class="muted">No area reached the strong range this time. The
+      suggestions below are the quickest wins.</p>
     {% endif %}
   </section>
 
   <section class="doc-block">
-    <h2>Areas to Improve</h2>
-    <p class="section-sub">Weaknesses we found in your design.</p>
-    {% if fb.weaknesses %}
-    <ul class="doc-list fix">
-      {% for w in fb.weaknesses %}
-      <li><strong>{{ w.name }} — {{ w.score }}/100</strong><br>{{ w.summary }}</li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="muted">Nothing fell below the weakness mark.</p>
-    {% endif %}
-  </section>
-
-  <section class="doc-block">
-    <h2>Recommended Actions</h2>
-    <p class="section-sub">Recommendations to improve your design, easiest fix first.</p>
-    {% if fb.recommendations %}
-    <ol class="doc-list">
-      {% for rec in fb.recommendations %}
-      <li><strong>{{ rec.category }}</strong> — {{ rec.text }}</li>
+    <h2>{% if plain.improvements %}Top {{ plain.improvements|length }} Things
+      to Improve{% else %}Nothing to Improve Right Now{% endif %}</h2>
+    <p class="section-sub">In priority order — start at the top.</p>
+    {% if plain.improvements %}
+    <ol class="doc-list fix">
+      {% for i in plain.improvements %}
+      <li><strong>{{ i.label }}</strong><br>{{ i.text }}</li>
       {% endfor %}
     </ol>
     {% else %}
-    <p class="muted">No action needed right now.</p>
+    <p class="muted">Every checked area came through strongly.</p>
     {% endif %}
   </section>
 
+  <section class="doc-block reco">
+    <h2>Recommendation</h2>
+    <p class="reco-text">{{ recommendation }}</p>
+  </section>
+
   {# ---------------------------------------------------------------- #}
-  {# 5. What the AI thought                                            #}
+  {# 5. Technical detail - ROLE-GATED. Ordinary readers never receive   #}
+  {#     these numbers; show_details is the viewer's role from the DB.  #}
   {# ---------------------------------------------------------------- #}
-  <section class="doc-block">
-    <h2>AI Assessment Summary</h2>
-    {% if ai.available %}
-      <p class="section-sub">The AI gave this design {{ ai.score }}/100
-        ({{ ai.band|lower }}). Here is what it saw:</p>
+  {% if show_details %}
+  <details class="tech" open>
+    <summary>Technical AI Details</summary>
+    <div class="tech-body">
+
+      <h3>Combined score breakdown</h3>
+      {% if combined.meta and combined.meta.weights %}
+      <table class="doc-table">
+        <thead>
+          <tr><th>Component</th><th class="num">Measured</th>
+              <th class="num">On 0–100</th><th class="num">Weight</th></tr>
+        </thead>
+        <tbody>
+          {% for key, weight in combined.meta.weights.items() %}
+          <tr>
+            <td class="strong">{{ {'cv': 'Design-principle analysis (CV)',
+                                  'clip': 'CLIP aesthetic estimate',
+                                  'nima': 'NIMA second opinion'}.get(key, key) }}</td>
+            <td class="num">{% if combined.meta.native and combined.meta.native[key] is not none %}{{ combined.meta.native[key] }}{% else %}—{% endif %}</td>
+            <td class="num">{% if combined.meta.converted and combined.meta.converted[key] is not none %}{{ combined.meta.converted[key] }}{% else %}—{% endif %}</td>
+            <td class="num">{{ (weight * 100)|round(1) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if combined.meta.missing %}
+      <p class="muted small">Unavailable for this image and left out of the
+        blend (weights renormalised across what was available):
+        {{ combined.meta.missing|join(', ') }}.</p>
+      {% endif %}
+      {% else %}
+      <p class="muted small">No component breakdown was stored for this
+        record.</p>
+      {% endif %}
+
+      <h3>Component scores</h3>
+      <dl class="ai-meta">
+        <div><dt>Design-principle analysis (CV)</dt><dd>{{ r.overall }}/100 · {{ r.grade }}</dd></div>
+        <div><dt>CLIP aesthetic estimate</dt>
+          <dd>{% if ai.available %}{{ ai.score }}/100 · {{ ai.band }}{% else %}Unavailable{% endif %}</dd></div>
+        <div><dt>NIMA second opinion</dt>
+          <dd>{% if nima.available %}{{ nima.score }}/10 · {{ nima.band }}{% else %}Unavailable{% endif %}</dd></div>
+      </dl>
+
+      <h3>Design Principle Scores</h3>
+      <table class="doc-table">
+        <thead>
+          <tr><th>Principle</th><th class="num">Score</th><th>Rating</th>
+              <th>What we found</th></tr>
+        </thead>
+        <tbody>
+          {% for c in r.categories %}
+          <tr>
+            <td class="strong">{{ c.name }}</td>
+            <td class="num">{{ c.score }}</td>
+            <td>
+              <div class="bar {{ 'good' if c.score >= 75 else 'mid' if c.score >= 60 else 'low' }}"><i style="width: {{ c.score }}%"></i></div>
+            </td>
+            <td class="note">{{ c.summary }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <h3>Feedback by category</h3>
+      <ul class="doc-list">
+        {% for s in fb.strengths %}
+        <li><strong>{{ s.name }} — {{ s.score }}/100</strong><br>{{ s.summary }}</li>
+        {% endfor %}
+        {% for w in fb.weaknesses %}
+        <li><strong>{{ w.name }} — {{ w.score }}/100</strong><br>{{ w.summary }}</li>
+        {% endfor %}
+      </ul>
+
+      <h3>AI Assessment Summary</h3>
+      {% if ai.available %}
+      <p class="muted small">The AI gave this design {{ ai.score }}/100
+        ({{ ai.band|lower }}).</p>
       <ul class="doc-list ai">
         {% for f in ai.simple %}
         <li><span class="ai-name">{{ f.name }}</span>
@@ -175,27 +230,12 @@
         {% endfor %}
       </ul>
       {% if ai.feedback %}<p class="doc-note">{{ ai.feedback }}</p>{% endif %}
-      {% if ai.gap == 0 %}
-      <p class="doc-note">The AI score is the same as the design-quality
-        score. The two scores are never combined.</p>
       {% else %}
-      <p class="doc-note">The AI score is {{ ai.gap|abs }}
-        point{{ '' if ai.gap|abs == 1 else 's' }}
-        {{ 'higher' if ai.gap > 0 else 'lower' }} than the design-quality
-        score. The two scores are never combined.</p>
+      <p class="muted">There is no AI opinion for this design.</p>
       {% endif %}
-    {% else %}
-      <p class="muted">There is no AI opinion for this design. The
-        assessment above is complete without it.</p>
-    {% endif %}
-  </section>
 
-  {# ---------------------------------------------------------------- #}
-  {# 5b. A SECOND AI opinion - separate block, its own 0-10 scale       #}
-  {# ---------------------------------------------------------------- #}
-  <section class="doc-block nima-block">
-    <h2>Second AI Opinion — NIMA</h2>
-    {% if nima.available %}
+      <h3>Second AI Opinion — NIMA</h3>
+      {% if nima.available %}
       <p class="nima-score">
         <span class="nima-num">{{ nima.score }}</span>
         <span class="nima-den">/10</span>
@@ -208,28 +248,23 @@
       </p>
       {# Small print below: what the number means, then what NIMA is. #}
       <p class="nima-fine">{{ nima.reading }} {{ nima.explanation }}</p>
-      <p class="nima-separate">This number is not added to, averaged with,
-        or compared against either score in “Scores at a Glance”. NIMA was
-        trained on its own 1-10 rating task, so it reports that scale rather
-        than a score out of 100.</p>
-    {% else %}
+      <p class="nima-separate">NIMA's rating is converted from its own 1–10
+        scale before it joins the Overall Design Score. It is still reported
+        here on the scale NIMA actually uses, and it remains a third,
+        independent view of the same picture.</p>
+      {% else %}
       <p class="muted">NIMA could not look at this design, so there is no
-        second opinion recorded for it. The assessment above is complete
-        without it.</p>
-    {% endif %}
-  </section>
+        second opinion recorded for it.</p>
+      {% endif %}
 
-  {# ---------------------------------------------------------------- #}
-  {# 6. Technical evidence, kept for the academic record               #}
-  {# ---------------------------------------------------------------- #}
-  <details class="tech">
-    <summary>Technical AI Details</summary>
-    <div class="tech-body">
+      <h3>Model detail</h3>
       <dl class="ai-meta">
         <div><dt>Model</dt><dd>{{ ai.label }}</dd></div>
         <div><dt>Model identifier</dt><dd class="mono">{{ ai.model }}</dd></div>
         <div><dt>Method</dt><dd>Zero-shot AI assessment using a pre-trained model</dd></div>
         <div><dt>Status</dt><dd class="{{ 'ai-ok' if ai.available else 'ai-off' }}">{{ ai.status }}</dd></div>
+        <div><dt>Second opinion</dt><dd class="mono">{{ nima.model }}</dd></div>
+        <div><dt>Second opinion status</dt><dd>{{ nima.status }}</dd></div>
       </dl>
       <p class="ai-scope">This is an AI-assisted assessment. It gives a general
         visual opinion of your design. The design-principle scores are
@@ -237,8 +272,10 @@
       {% if ai.available %}
       <p class="ai-note">{{ ai.explanation }}</p>
       {% endif %}
+
     </div>
   </details>
+  {% endif %}
 
   <footer class="doc-foot">
     <p>Generated by <strong>DesignScore</strong> — AI-Powered Graphic Design

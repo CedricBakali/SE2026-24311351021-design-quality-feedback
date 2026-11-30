@@ -50,6 +50,20 @@ def _upload(client, name="nima.png", colour=(200, 60, 60)):
                        follow_redirects=False)
 
 
+def pdf_text(data: bytes) -> str:
+    """Readable text inside a generated PDF, whitespace runs collapsed.
+
+    The download route returns a real PDF now, so its wording has to be
+    read back out of the file rather than decoded as HTML. Folding the
+    whitespace lets a test assert on a phrase instead of a line break.
+    """
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data))
+    text = " ".join((page.extract_text() or "") for page in reader.pages)
+    return re.sub(r"\s+", " ", text)
+
+
 def _analysis_id(rv) -> int:
     assert rv.status_code == 302
     assert rv.location.startswith("/result/")
@@ -115,7 +129,7 @@ def test_nima_weights_can_never_be_committed_to_git():
 
 
 def test_an_analysis_saves_even_when_nima_raises(client, logged_client,
-                                                 monkeypatch):
+                                                 admin_client, monkeypatch):
     """Hard fail-soft: an exception must not stop the assessment."""
     def _boom(_path):
         raise RuntimeError("simulated NIMA crash")
@@ -128,7 +142,12 @@ def test_an_analysis_saves_even_when_nima_raises(client, logged_client,
     assert record["nima_score"] is None
     assert record["nima_model"] is None
 
-    html = logged_client.get(f"/result/{analysis_id}").data.decode()
+    # The block is role-gated: an ordinary reader never sees it, an
+    # administrator still gets the honest "could not look" message.
+    ordinary = logged_client.get(f"/result/{analysis_id}").data.decode()
+    assert "Second AI Opinion" not in ordinary
+
+    html = admin_client.get(f"/result/{analysis_id}").data.decode()
     assert "Second AI Opinion" in html
     assert "NIMA could not look at this design" in html
 
@@ -161,13 +180,14 @@ def test_nima_is_stored_in_its_own_columns(client, logged_client,
         assert record["nima_score"] != record["ai_score"]
 
 
-def test_nima_is_never_rescaled_to_100(client, logged_client, monkeypatch):
+def test_nima_is_never_rescaled_to_100(client, logged_client, admin_client,
+                                       monkeypatch):
     """0-10 stays 0-10: a /100 rendering would invite merging."""
     _patch_nima(monkeypatch, score=6.4)
     analysis_id = _analysis_id(_upload(logged_client, "scale.png",
                                        (60, 90, 160)))
 
-    html = logged_client.get(f"/result/{analysis_id}").data.decode()
+    html = admin_client.get(f"/result/{analysis_id}").data.decode()
     assert "Second AI Opinion" in html
     assert "6.4" in html
     assert "/10" in html
@@ -175,17 +195,28 @@ def test_nima_is_never_rescaled_to_100(client, logged_client, monkeypatch):
     assert "6.4/ 100" not in html
 
 
-def test_nima_block_states_it_is_not_combined(client, logged_client,
-                                              monkeypatch):
+def test_nima_block_states_how_it_enters_the_combined_score(
+        client, logged_client, admin_client, monkeypatch):
+    """NIMA contributes, but only after conversion from its own scale.
+
+    The wording must say the conversion happens and that the raw 0-10
+    reading is still shown as-is - never claim it was never combined,
+    because the combined score is exactly what the supervisor asked for.
+    """
     _patch_nima(monkeypatch, score=6.4)
     analysis_id = _analysis_id(_upload(logged_client, "combine.png",
                                        (90, 40, 120)))
 
-    html = logged_client.get(f"/result/{analysis_id}").data.decode()
-    assert "not added to, averaged with" in html
-    # and the two original scores are still explained as separate
-    assert "A separate AI opinion" in html
-    assert "Design Quality Score" in html
+    html = admin_client.get(f"/result/{analysis_id}").data.decode()
+    assert "converted from its own" in html
+    assert "scale NIMA actually uses" in html
+    # The two source scores are still explained as separate measurements.
+    assert "Design-principle analysis (CV)" in html
+    assert "CLIP aesthetic estimate" in html
+    # ...and the ordinary page explains none of this.
+    ordinary = logged_client.get(f"/result/{analysis_id}").data.decode()
+    assert "Second AI Opinion" not in ordinary
+    assert "NIMA" not in ordinary
 
 
 def test_nima_wording_never_leaks_technical_language(client, logged_client,
@@ -194,32 +225,38 @@ def test_nima_wording_never_leaks_technical_language(client, logged_client,
     analysis_id = _analysis_id(_upload(logged_client, "wordy.png",
                                        (30, 160, 110)))
 
-    for url in (f"/result/{analysis_id}", f"/report/{analysis_id}",
-                f"/report/{analysis_id}/download"):
+    for url in (f"/result/{analysis_id}", f"/report/{analysis_id}"):
         body = logged_client.get(url).data.decode()
         for banned in ("positive lean", "negative lean", "prompt-pair"):
             assert banned not in body, f"{banned} in {url}"
 
+    # The downloadable file is a PDF, so read it back as one.
+    rv = logged_client.get(f"/report/{analysis_id}/download")
+    assert rv.mimetype == "application/pdf"
+    body = pdf_text(rv.data)
+    for banned in ("positive lean", "negative lean", "prompt-pair"):
+        assert banned not in body, f"{banned} in the PDF"
+
 
 def test_report_and_download_show_the_nima_block(client, logged_client,
-                                                 monkeypatch):
+                                                 admin_client, monkeypatch):
     _patch_nima(monkeypatch, score=6.4)
     analysis_id = _analysis_id(_upload(logged_client, "doc.png",
                                        (140, 90, 30)))
 
-    page = logged_client.get(f"/report/{analysis_id}").data.decode()
+    page = admin_client.get(f"/report/{analysis_id}").data.decode()
     assert "Second AI Opinion" in page
     assert "6.4" in page
     assert "/10" in page
 
-    saved = logged_client.get(f"/report/{analysis_id}/download").data.decode()
+    saved = pdf_text(admin_client.get(f"/report/{analysis_id}/download").data)
     assert "Second AI Opinion" in saved
     assert "6.4" in saved
 
 
 def test_nima_unavailable_is_reported_not_hidden(client, logged_client,
-                                                 monkeypatch):
-    """When NIMA simply did not run, the page says so plainly."""
+                                                 admin_client, monkeypatch):
+    """When NIMA simply did not run, the technical view says so plainly."""
     _patch_nima(monkeypatch, available=False, score=None, reason="weights off")
 
     analysis_id = _analysis_id(_upload(logged_client, "unavail.png",
@@ -229,7 +266,7 @@ def test_nima_unavailable_is_reported_not_hidden(client, logged_client,
     record = database.get_analysis(analysis_id, _user_id(logged_client))
     assert record["nima_score"] is None
 
-    html = logged_client.get(f"/result/{analysis_id}").data.decode()
+    html = admin_client.get(f"/result/{analysis_id}").data.decode()
     assert "Second AI Opinion" in html
     assert "NIMA could not look at this design" in html
     # Nothing is shown as a score when no score exists - the "/10" marker
@@ -299,11 +336,11 @@ BAND_SAMPLES = (
 
 @pytest.mark.parametrize("score,band", BAND_SAMPLES)
 def test_nima_block_leads_with_a_verdict_and_a_next_step(
-        client, logged_client, monkeypatch, score, band):
+        client, logged_client, admin_client, monkeypatch, score, band):
     _patch_nima(monkeypatch, score=score)
     analysis_id = _analysis_id(_upload(logged_client, f"band{score}.png",
                                        (30 + int(score), 120, 90)))
-    html = logged_client.get(f"/result/{analysis_id}").data.decode()
+    html = admin_client.get(f"/result/{analysis_id}").data.decode()
 
     assert f'class="band nima-band">{band}<' in html
 
@@ -324,12 +361,12 @@ def test_nima_block_leads_with_a_verdict_and_a_next_step(
 
 
 def test_nima_explanation_sits_below_the_message(client, logged_client,
-                                                 monkeypatch):
+                                                 admin_client, monkeypatch):
     """What NIMA is must never appear above what NIMA says about the art."""
     _patch_nima(monkeypatch, score=6.4)
     analysis_id = _analysis_id(_upload(logged_client, "order.png",
                                        (70, 60, 150)))
-    html = logged_client.get(f"/result/{analysis_id}").data.decode()
+    html = admin_client.get(f"/result/{analysis_id}").data.decode()
 
     message_at = html.index('class="nima-feedback"')
     fine_at = html.index('class="nima-fine"')
@@ -338,18 +375,29 @@ def test_nima_explanation_sits_below_the_message(client, logged_client,
 
 
 def test_report_and_download_lead_with_the_message_too(client, logged_client,
+                                                       admin_client,
                                                        monkeypatch):
     """The printable report gets the same hierarchy as the result page."""
     _patch_nima(monkeypatch, score=6.4)
     analysis_id = _analysis_id(_upload(logged_client, "docmsg.png",
                                        (150, 110, 40)))
 
-    for url in (f"/report/{analysis_id}", f"/report/{analysis_id}/download"):
-        body = logged_client.get(url).data.decode()
-        verdict = re.search(r'class="nima-feedback">([^<]+)</p>', body)
-        assert verdict, url
-        assert "design" in verdict.group(1).lower()
-        assert 'class="nima-next">Next step<' in body
-        assert body.index('class="nima-feedback"') < \
-            body.index("different network")
-        assert 'class="nima-fine"' in body
+    html = admin_client.get(f"/report/{analysis_id}").data.decode()
+    verdict = re.search(r'class="nima-feedback">([^<]+)</p>', html)
+    assert verdict
+    assert "design" in verdict.group(1).lower()
+    assert 'class="nima-next">Next step<' in html
+    assert html.index('class="nima-feedback"') < \
+        html.index("different network")
+    assert 'class="nima-fine"' in html
+
+    # The PDF carries the same message, in the same order: verdict, then
+    # the one next step, then the small print.
+    from html import unescape
+    message = unescape(verdict.group(1))
+    saved = pdf_text(admin_client.get(
+        f"/report/{analysis_id}/download").data)
+    assert message in saved
+    assert "NEXT STEP" in saved
+    assert saved.index(message) < saved.index("NEXT STEP") < \
+        saved.index("different network")

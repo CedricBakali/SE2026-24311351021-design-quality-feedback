@@ -190,8 +190,11 @@
     body { background: #fff; color: #111827; }
     .report { max-width: none; padding: 0; }
 
-    /* navigation, buttons and technical controls never go on paper */
-    .report-top nav, .cta, .tech, .no-print { display: none !important; }
+    /* navigation, buttons and technical controls never go on paper.
+       The technical block itself is role-gated at render time, so an
+       ordinary user never receives it and an administrator's printout
+       must keep it. */
+    .report-top nav, .cta, .no-print { display: none !important; }
 
     /* the brand line stays, printed as a plain document header */
     .report-top {
@@ -209,4 +212,246 @@
         box-shadow: none; break-inside: avoid; page-break-inside: avoid;
     }
     a { text-decoration: none; color: inherit; }
+}
+
+
+/* =========================================================================
+   Combined score - the single 0-100 number an ordinary user is shown.
+   ========================================================================= */
+.combined {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 14px;
+  padding: 16px 18px; border: 1px solid #e5e7eb; border-radius: 14px;
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+.combined .score-label { width: 100%; margin: 0; }
+.combined .score-num { font-size: 54px; line-height: 1; margin: 0; }
+.combined .score-num .den { font-size: 18px; color: #6b7280; font-weight: 600; }
+.combined-none { background: #f9fafb; }
+.combined-none .score-num { color: #9ca3af; }
+.combined .score-note { width: 100%; margin-top: 4px; }
+
+/* Quality level pill, shared with the report, history and profile. */
+.level-badge {
+  display: inline-block; padding: 5px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; background: #f3f4f6; color: #374151;
+}
+.level-excellent      { background: #dcfce7; color: #166534; }
+.level-very-good      { background: #dcfce7; color: #166534; }
+.level-good           { background: #dbeafe; color: #1e40af; }
+.level-fair           { background: #fef3c7;  color: #92400e; }
+.level-needs-improvement { background: #fee2e2; color: #991b1b; }
+
+.partial-badge {
+  display: inline-block; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; background: #eff6ff; color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+.score-num.none { font-size: 40px; color: #9ca3af; }
+
+
+/* =========================================================================
+   Usage suitability - four automatic categories, no purpose chosen.
+   ========================================================================= */
+.panel.suitability { border-left: 5px solid #0ea5e9; }
+.suit-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.suit-card {
+  border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 16px;
+  background: #fafafa;
+}
+.suit-card h3 { font-size: 15px; margin-bottom: 8px; }
+.outcome-badge {
+  display: inline-block; padding: 4px 11px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; margin-bottom: 8px;
+  background: #f3f4f6; color: #374151;
+}
+.outcome-suitable              { background: #dcfce7; color: #166534; }
+.outcome-suitable-with-improvements { background: #fef3c7; color: #92400e; }
+.outcome-needs-technical-checking   { background: #dbeafe; color: #1e40af; }
+.outcome-not-recommended       { background: #fee2e2; color: #991b1b; }
+.suit-note { font-size: 13px; color: #4b5563; line-height: 1.55; margin-top: 6px; }
+.file-line { font-size: 13px; color: #6b7280; margin-top: 14px; }
+.fine { font-size: 12.5px; color: #6b7280; line-height: 1.6; margin-top: 8px; }
+
+
+/* =========================================================================
+   Plain-English feedback: what works, then the three things to fix.
+   ========================================================================= */
+.panel.strengths { border-left: 5px solid #16a34a; }
+.panel.improvements { border-left: 5px solid #d97706; }
+.plain-list { margin: 0; padding-left: 20px; font-size: 14.5px; }
+.plain-list li { margin-bottom: 10px; line-height: 1.6; }
+.good-list li::marker { color: #16a34a; }
+.fix-list  li::marker { color: #d97706; font-weight: 700; }
+.plain-list strong { color: #111827; }
+.reco-text { font-size: 15px; line-height: 1.65; color: #111827; }
+
+
+/* =========================================================================
+   Technical block (administrators only).
+   ========================================================================= */
+.tech h3 { font-size: 14px; margin: 18px 0 8px; text-transform: uppercase;
+           letter-spacing: .04em; color: #6b7280; }
+.tech h3:first-child { margin-top: 0; }
+.tech-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tech-table th {
+  text-align: left; padding: 7px 8px; background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb; color: #374151;
+}
+.tech-table td { padding: 7px 8px; border-bottom: 1px solid #f3f4f6; }
+.tech .cards { margin-top: 8px; }
+.nima-wrap { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #e5e7eb; }
+.nima-wrap h3 { margin-top: 0; }
+.ai-simple { list-style: none; margin: 10px 0 0; padding: 0; font-size: 13.5px; }
+.ai-simple li { display: flex; justify-content: space-between; gap: 12px;
+                padding: 5px 0; border-bottom: 1px solid #f3f4f6; }
+.ai-simple .ai-reading { color: #4b5563; font-weight: 600; }
+
+
+/* =========================================================================
+   Small screens.
+   ========================================================================= */
+@media (max-width: 720px) {
+  .suit-grid { grid-template-columns: 1fr; }
+  .combined .score-num { font-size: 44px; }
+}
+
+
+/* =========================================================================
+   SIMPLIFIED DEFAULT RESULT
+   One glance: the score, how it looks, the one thing to fix, where to use
+   it. Everything else is behind "View Detailed Assessment".
+   ========================================================================= */
+.visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    border: 0;
+}
+
+.summary {
+    background: #fff; border-radius: 16px; padding: 24px 24px 22px;
+    margin-bottom: 18px; box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    border: 1px solid #eef1f6;
+}
+
+/* --- 1. the score: always the most noticeable thing on the page ------ */
+.summary .score-block { margin-bottom: 16px; }
+.summary .score-label {
+    display: block; font-size: 13px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; color: #6b7280; margin-bottom: 6px;
+}
+.summary .score-line {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+}
+.summary .score-num {
+    font-size: 64px; font-weight: 800; line-height: 1; color: #111827;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+.summary .score-num .den { font-size: 20px; font-weight: 600; color: #9ca3af; }
+.summary .score-num.none { color: #d1d5db; }
+.summary .score-note {
+    font-size: 14px; color: #6b7280; line-height: 1.6; margin-top: 8px;
+    max-width: 60ch;
+}
+
+/* --- 2. the appearance comment --------------------------------------- */
+.summary .appearance {
+    font-size: 17px; line-height: 1.6; color: #1f2937; margin: 0 0 18px;
+    padding-bottom: 18px; border-bottom: 1px solid #f1f3f7;
+    max-width: 62ch;
+}
+
+/* --- 3. the single improvement --------------------------------------- */
+.summary .fix-line { margin-bottom: 18px; padding-bottom: 18px;
+    border-bottom: 1px solid #f1f3f7; }
+.summary .fix-label, .summary .uses-label {
+    display: block; font-size: 12.5px; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; color: #9ca3af; margin-bottom: 7px;
+}
+.summary .fix-text {
+    font-size: 15.5px; line-height: 1.6; color: #111827; margin: 0;
+    padding-left: 14px; border-left: 3px solid #f59e0b; max-width: 62ch;
+}
+
+/* --- 4. suggested uses: four rows, no cards, no badges --------------- */
+.summary .uses-note {
+    font-size: 14px; color: #6b7280; line-height: 1.6; margin: 0;
+}
+.summary .uses-list {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 18px;
+}
+.summary .use {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 10px; padding: 8px 0; border-bottom: 1px solid #f4f6fa;
+    margin: 0;
+}
+.summary .use-name { font-size: 14.5px; font-weight: 700; color: #111827; }
+.summary .use-hint {
+    font-size: 13.5px; color: #0f766e; font-weight: 600; text-align: right;
+}
+
+
+/* =========================================================================
+   VIEW DETAILED ASSESSMENT - closed until the reader asks for it.
+   ========================================================================= */
+.detailed {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+    margin-bottom: 18px; overflow: hidden;
+}
+.detailed-toggle {
+    display: block; width: 100%; box-sizing: border-box;
+    padding: 16px 20px; cursor: pointer; list-style: none;
+    font-size: 15.5px; font-weight: 700; color: #1f2937; text-align: center;
+    background: #f8fafc; border: 0;
+    transition: background .15s ease, color .15s ease;
+}
+.detailed-toggle:hover { background: #eef2ff; color: #4338ca; }
+.detailed-toggle::-webkit-details-marker { display: none; }
+.detailed-toggle::after {
+    content: " +"; color: #9ca3af; font-weight: 700;
+}
+.detailed[open] .detailed-toggle::after { content: " \2212"; }
+.detailed[open] .detailed-toggle {
+    border-bottom: 1px solid #e5e7eb; text-align: left;
+}
+.detailed-body { padding: 6px 20px 4px; }
+.detailed-body .panel {
+    box-shadow: none; background: transparent; border-radius: 0;
+    padding: 18px 0; margin-bottom: 0;
+    border-bottom: 1px solid #f1f3f7;
+}
+.detailed-body .panel:last-child { border-bottom: 0; }
+
+/* --- the eight areas, one row each ----------------------------------- */
+.principle-list { display: grid; gap: 14px; }
+.principle { padding-bottom: 12px; border-bottom: 1px solid #f4f6fa; }
+.principle:last-child { border-bottom: 0; padding-bottom: 0; }
+.principle-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; margin-bottom: 6px;
+}
+.principle-name { font-size: 14.5px; font-weight: 700; color: #111827; }
+.principle-score {
+    font-size: 15px; font-weight: 800; color: #374151;
+    font-variant-numeric: tabular-nums;
+}
+.principle-text {
+    font-size: 13.5px; color: #4b5563; line-height: 1.55; margin: 7px 0 0;
+}
+
+
+/* =========================================================================
+   Small screens: one column, a smaller score, nothing crowded.
+   ========================================================================= */
+@media (max-width: 720px) {
+    .summary { padding: 20px 16px 18px; }
+    .summary .score-num { font-size: 48px; }
+    .summary .score-num .den { font-size: 17px; }
+    .summary .appearance { font-size: 16px; }
+    .summary .uses-list { grid-template-columns: 1fr; }
+    .summary .use { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .summary .use-hint { text-align: left; }
+    .detailed-body { padding: 4px 14px; }
+    .detailed-toggle { padding: 15px 14px; font-size: 15px; }
 }

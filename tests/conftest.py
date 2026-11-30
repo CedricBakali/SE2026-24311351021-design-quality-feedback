@@ -49,6 +49,7 @@ def test_app(tmp_db, tmp_path, monkeypatch):
     uploads = tmp_path / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(module, "UPLOAD_DIR", str(uploads))
+
     return module.app
 
 
@@ -66,6 +67,34 @@ def logged_client(client):
     })
     client.post("/login", data={
         "email": "tester@test.com",
+        "password": "password123",
+    })
+    return client
+
+
+@pytest.fixture()
+def admin_client(test_app, tmp_db):
+    """A logged-in administrator.
+
+    The account is promoted straight in the database - the same place the
+    role is read from at request time - then logged in again so the
+    session cookie carries the role too. Used to prove the technical
+    sections appear for admins and for nobody else.
+    """
+    client = test_app.test_client()
+    client.post("/register", data={
+        "username": "root",
+        "email": "root@test.com",
+        "password": "password123",
+    })
+    with tmp_db.get_connection() as conn:
+        conn.execute(
+            "UPDATE users SET role = 'admin' WHERE email = ?",
+            ("root@test.com",),
+        )
+    client.post("/logout")
+    client.post("/login", data={
+        "email": "root@test.com",
         "password": "password123",
     })
     return client

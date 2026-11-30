@@ -17,159 +17,301 @@
 <main class="report">
 
 {# ------------------------------------------------------------------ #}
-{# 1. The two scores, clearly separated                                #}
+{# 0. The uploaded design - a header, not a result.                    #}
 {# ------------------------------------------------------------------ #}
 <section class="hero">
   <img src="/{{ r.image_path }}" alt="Your uploaded design: {{ r.filename }}">
   <div class="hero-body">
     <h1>{{ r.filename }}</h1>
     <p class="date">Assessed on {{ when }}</p>
-
-    <div class="score-pair">
-
-      <div class="score-card">
-        <span class="score-label">Design Quality Score</span>
-        <span class="score-num">{{ r.overall }}/100</span>
-        <span class="grade g-{{ r.grade[0]|lower }}">{{ r.grade }}</span>
-        <p class="score-note">How well your design follows the eight design
-          principles: colour, contrast, alignment, typography, white space,
-          layout, readability and visual hierarchy. This score does not come
-          from the AI.</p>
-      </div>
-
-      <div class="score-card ai ai-panel">
-        <span class="score-label">AI Aesthetic Opinion</span>
-        {% if ai.available %}
-        <span class="score-num">{{ ai.score }}/100</span>
-        <span class="band">{{ ai.band }}</span>
-        <p class="score-note">A separate AI opinion about the overall visual
-          impression of your design.</p>
-        <p class="ai-feedback">{{ ai.feedback }}</p>
-        {% else %}
-        <span class="score-num none">–</span>
-        <span class="band off">Not available</span>
-        <p class="score-note">The AI could not look at this design, so there
-          is no AI opinion for it. Your design-quality score above is still
-          correct.</p>
-        {% endif %}
-      </div>
-
-    </div>
   </div>
 </section>
 
 {# ------------------------------------------------------------------ #}
-{# 1b. A SECOND AI opinion - deliberately its own block, outside the   #}
-{#     two-score panel, and on its own native 0-10 scale.              #}
+{# 1. THE DEFAULT RESULT. Four things, nothing else:                   #}
+{#      - the overall score and its quality label,                     #}
+{#      - one short sentence about how it looks,                       #}
+{#      - the single most important improvement,                       #}
+{#      - where the design can be used.                                #}
+{#    Everything a designer used to read at a glance now lives behind  #}
+{#    "View Detailed Assessment" below.                                #}
 {# ------------------------------------------------------------------ #}
-<section class="panel nima">
-  <h2>Second AI Opinion — NIMA</h2>
-  {% if nima.available %}
-  <p class="nima-score">
-    <span class="nima-num">{{ nima.score }}</span>
-    <span class="nima-den">/10</span>
-    <span class="band nima-band">{{ nima.band }}</span>
-  </p>
-  {# The designer reads this first: what NIMA makes of THIS image. #}
-  <p class="nima-feedback">{{ nima.feedback }}</p>
-  <p class="nima-advice">
-    <span class="nima-next">Next step</span>{{ nima.advice }}
-  </p>
-  {# Small print below: what the number means, then what NIMA is. #}
-  <p class="nima-fine">{{ nima.reading }} {{ nima.explanation }}</p>
-  <p class="nima-separate">This number is not added to, averaged with, or
-    compared against either score above. It is a third, independent view of
-    the same picture.</p>
-  {% else %}
-  <p class="section-sub">NIMA could not look at this design, so there is no
-    second opinion for it. The assessment above is complete without it.</p>
-  {% endif %}
-</section>
+<section class="summary" aria-labelledby="summary-heading">
+  <h2 id="summary-heading" class="visually-hidden">Your result</h2>
 
-{# ------------------------------------------------------------------ #}
-{# 2. Every design principle, with its own score                       #}
-{# ------------------------------------------------------------------ #}
-<section class="panel">
-  <h2>Design Principle Scores</h2>
-  <p class="section-sub">Category scores for each principle, out of 100.</p>
-  <div class="cards">
-    {% for c in r.categories %}
-    <div class="card">
-      <h3>{{ c.name }} <span class="v">{{ c.score }}</span></h3>
-      <p>{{ c.summary }}</p>
-      <div class="bar {{ 'good' if c.score >= 75 else 'mid' if c.score >= 60 else 'low' }}"><i style="width: {{ c.score }}%"></i></div>
+  {# --- 1. Overall score ------------------------------------------- #}
+  {% if combined.available %}
+  <div class="score-block">
+    <span class="score-label">Overall Design Score</span>
+    <div class="score-line">
+      <span class="score-num">{{ combined.score }}<span class="den">/100</span></span>
+      <span class="level-badge level-{{ combined.level|lower|replace(' ', '-') }}">{{ combined.level }}</span>
+      {% if combined.partial %}
+      <span class="partial-badge" title="One or more measurements was unavailable for this image.">Based on {{ combined.meta.used|length }} of 3 measurements</span>
+      {% endif %}
     </div>
-    {% endfor %}
+  </div>
+  {% else %}
+  <div class="score-block score-none">
+    <span class="score-label">Overall Design Score</span>
+    <div class="score-line">
+      <span class="score-num none">&#8212;</span>
+    </div>
+    <p class="score-note">{{ combined.note }}</p>
+  </div>
+  {% endif %}
+
+  {# --- 2. One short sentence about the appearance ------------------- #}
+  {% if appearance %}
+  <p class="appearance">{{ appearance }}</p>
+  {% endif %}
+
+  {# --- 3. The one improvement that matters most -------------------- #}
+  <div class="fix-line">
+    <span class="fix-label">One thing to improve</span>
+    <p class="fix-text">
+      {% if main_fix %}{{ main_fix }}{% else %}Nothing major needs fixing
+      &#8212; every checked area came through strongly.{% endif %}
+    </p>
+  </div>
+
+  {# --- 4. Suggested uses, compact ---------------------------------- #}
+  <div class="uses">
+    <span class="uses-label">Suggested uses</span>
+    {% if suit.available %}
+    <ul class="uses-list">
+      {% for c in suit.categories %}
+      <li class="use">
+        <span class="use-name">{{ c.name }}</span>
+        <span class="use-hint">{{ c.short or c.outcome }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="uses-note">{{ suit.note }}</p>
+    {% endif %}
   </div>
 </section>
 
 {# ------------------------------------------------------------------ #}
-{# 3. What is good, what to fix, what to do next                        #}
+{# 2. THE DETAILED ASSESSMENT - hidden until asked for.                #}
+{#     Same numbers, same wording as before: the eight principles,     #}
+{#     what works, what to fix, all four uses explained, the file's    #}
+{#     properties and its limits.                                      #}
 {# ------------------------------------------------------------------ #}
-<section class="panel strengths">
-  <h2>Strengths</h2>
-  <p class="section-sub">What your design already does well.</p>
-  {% if fb.strengths %}
-  <ul>
-    {% for s in fb.strengths %}
-    <li><strong>{{ s.name }}</strong> — {{ s.score }}/100. {{ s.summary }}</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">No principle reached the strength mark this time. Focus on
-    the recommendations below first.</p>
-  {% endif %}
-</section>
+<details class="detailed">
+  <summary class="detailed-toggle">View Detailed Assessment</summary>
+  <div class="detailed-body">
 
-<section class="panel weaknesses">
-  <h2>Areas to Improve</h2>
-  <p class="section-sub">Weaknesses we found in your design.</p>
-  {% if fb.weaknesses %}
-  <ul>
-    {% for w in fb.weaknesses %}
-    <li><strong>{{ w.name }}</strong> — {{ w.score }}/100. {{ w.summary }}</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">Nothing fell below the weakness mark. Keep the good work
-    going.</p>
-  {% endif %}
-</section>
+    <section class="panel strengths">
+      <h2>What is working well</h2>
+      <p class="section-sub">{{ plain.summary }}</p>
+      {% if plain.positives %}
+      <ul class="plain-list good-list">
+        {% for p in plain.positives %}
+        <li><strong>{{ p.label }}</strong> &#8212; {{ p.text }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No area reached the strong range this time. The
+        suggestions below are the quickest wins.</p>
+      {% endif %}
+    </section>
 
-<section class="panel reco">
-  <h2>Recommended Actions</h2>
-  <p class="section-sub">Recommendations to improve your design, easiest fix first.</p>
-  {% if fb.recommendations %}
-  <ol>
-    {% for rec in fb.recommendations %}
-    <li><strong>{{ rec.category }}</strong> — {{ rec.text }}</li>
-    {% endfor %}
-  </ol>
-  {% else %}
-  <p class="muted">No action needed right now.</p>
-  {% endif %}
-</section>
+    <section class="panel improvements">
+      <h2>{% if plain.improvements %}Top {{ plain.improvements|length }}
+        things to improve{% else %}Nothing to improve right now{% endif %}</h2>
+      <p class="section-sub">In priority order &#8212; start at the top.
+        {% if main_fix %}The first one is the single most important
+        change.{% endif %}</p>
+      {% if plain.improvements %}
+      <ol class="plain-list fix-list">
+        {% for i in plain.improvements %}
+        <li><strong>{{ i.label }}</strong> &#8212; {{ i.text }}</li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="muted">Every checked area came through strongly.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel principles">
+      <h2>What we checked in your design</h2>
+      <p class="section-sub">Eight areas, each scored out of 100.</p>
+      <div class="principle-list">
+        {% for row in plain.all %}
+        <div class="principle">
+          <div class="principle-head">
+            <span class="principle-name">{{ row.label }}</span>
+            <span class="principle-score">{% if row.score is not none %}{{ row.score|round|int }}{% else %}&#8212;{% endif %}</span>
+          </div>
+          <div class="bar {{ 'good' if row.band == 'good' else 'mid' if row.band == 'ok' else 'low' }}"><i style="width: {% if row.score is not none %}{{ row.score|round|int }}{% else %}0{% endif %}%"></i></div>
+          <p class="principle-text">{{ row.text }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="panel suitability">
+      <h2>Where this design will work best</h2>
+      {% if suit.available %}
+      <p class="section-sub">Checked automatically for every upload &#8212; you
+        never had to pick a purpose.</p>
+      <div class="suit-grid">
+        {% for c in suit.categories %}
+        <div class="suit-card outcome-{{ c.outcome|lower|replace(' ', '-') }}">
+          <h3>{{ c.name }}</h3>
+          <span class="outcome-badge">{{ c.outcome }}</span>
+          {% for note in c.notes %}
+          <p class="suit-note">{{ note }}</p>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <p class="file-line">File: {{ suit.description }}{% if suit.aspect %}
+        &middot; shape {{ suit.aspect }}{% endif %}</p>
+      <p class="fine">{{ suit.disclaimer }}</p>
+      {% else %}
+      <p class="section-sub">{{ suit.note }}</p>
+      {% endif %}
+    </section>
+
+    <section class="panel reco">
+      <h2>Recommendation</h2>
+      <p class="reco-text">{{ recommendation }}</p>
+    </section>
+
+  </div>
+</details>
 
 {# ------------------------------------------------------------------ #}
-{# 4. The way through to the complete document                          #}
+{# 3. The way through to the complete document                          #}
 {# ------------------------------------------------------------------ #}
 <div class="cta">
   <a class="btn-primary" href="{{ url_for('report', analysis_id=r.id) }}">View Full Report</a>
+  <a class="btn-primary" href="{{ url_for('report_download', analysis_id=r.id) }}">Download Report</a>
   <button type="button" class="btn-ghost no-print" onclick="window.print()">Print / Save as PDF</button>
   <a class="btn-ghost" href="{{ url_for('history') }}">Back to History</a>
 </div>
 
 {# ------------------------------------------------------------------ #}
-{# 5. Technical detail, kept but out of the way                         #}
+{# 4. Technical detail - ROLE-GATED, not a global switch.              #}
+{#     show_details is the viewer's role read from the database, so    #}
+{#     an ordinary user's page never contains these numbers at all.    #}
 {# ------------------------------------------------------------------ #}
-<details class="tech">
+{% if show_details %}
+<details class="tech" open>
   <summary>Technical AI Details</summary>
   <div class="tech-body">
+
+    <h3>Combined score breakdown</h3>
+    {% if combined.meta and combined.meta.weights %}
+    <table class="tech-table">
+      <tr><th>Component</th><th>Measured</th><th>On 0&ndash;100</th><th>Weight</th></tr>
+      {% for key, weight in combined.meta.weights.items() %}
+      <tr>
+        <td>{{ {'cv': 'Design-principle analysis (CV)',
+                 'clip': 'CLIP aesthetic estimate',
+                 'nima': 'NIMA second opinion'}.get(key, key) }}</td>
+        <td>{% if combined.meta.native and combined.meta.native[key] is not none %}{{ combined.meta.native[key] }}{% else %}&#8212;{% endif %}</td>
+        <td>{% if combined.meta.converted and combined.meta.converted[key] is not none %}{{ combined.meta.converted[key] }}{% else %}&#8212;{% endif %}</td>
+        <td>{{ (weight * 100)|round(1) }}%</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if combined.meta.missing %}
+    <p class="ai-note">Unavailable for this image and left out of the blend
+      (weights renormalised across what was available):
+      {{ combined.meta.missing|join(', ') }}.</p>
+    {% endif %}
+    {% else %}
+    <p class="ai-note">No component breakdown was stored for this record.</p>
+    {% endif %}
+
+    <h3>Component scores</h3>
+    <dl class="ai-meta">
+      <div><dt>Design-principle analysis (CV)</dt><dd>{{ r.overall }}/100 &middot; {{ r.grade }}</dd></div>
+      <div><dt>CLIP aesthetic estimate</dt>
+        <dd>{% if ai.available %}{{ ai.score }}/100 &middot; {{ ai.band }}{% else %}Unavailable{% endif %}</dd></div>
+      <div><dt>NIMA second opinion</dt>
+        <dd>{% if nima.available %}{{ nima.score }}/10 &middot; {{ nima.band }}{% else %}Unavailable{% endif %}</dd></div>
+    </dl>
+
+    {# -------------------------------------------------------------- #}
+    {# The CLIP panel, exactly as it always read - now role-gated.      #}
+    {# -------------------------------------------------------------- #}
+    <div class="score-card ai ai-panel">
+      <span class="score-label">AI Aesthetic Opinion</span>
+      {% if ai.available %}
+      <span class="score-num">{{ ai.score }}/100</span>
+      <span class="band">{{ ai.band }}</span>
+      <p class="score-note">A separate AI opinion about the overall visual
+        impression of your design.</p>
+      <p class="ai-feedback">{{ ai.feedback }}</p>
+      <ul class="ai-simple">
+        {% for row in ai.simple %}
+        <li>
+          <span class="ai-name">{{ row.name }}</span>
+          <span class="ai-reading">{{ row.reading }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <span class="score-num none">–</span>
+      <span class="band off">Not available</span>
+      <p class="score-note">The AI could not look at this design, so there
+        is no AI opinion for it. The combined score above is still correct.</p>
+      {% endif %}
+    </div>
+
+    {# -------------------------------------------------------------- #}
+    {# The NIMA panel, still leading with what NIMA makes of THIS      #}
+    {# image, then one next step, then the small print underneath.     #}
+    {# -------------------------------------------------------------- #}
+    <div class="nima-wrap">
+      <h3>Second AI Opinion — NIMA</h3>
+      {% if nima.available %}
+      <p class="nima-score">
+        <span class="nima-num">{{ nima.score }}</span>
+        <span class="nima-den">/10</span>
+        <span class="band nima-band">{{ nima.band }}</span>
+      </p>
+      <p class="nima-feedback">{{ nima.feedback }}</p>
+      <p class="nima-advice">
+        <span class="nima-next">Next step</span>{{ nima.advice }}
+      </p>
+      <p class="nima-fine">{{ nima.reading }} {{ nima.explanation }}</p>
+      <p class="nima-separate">NIMA's rating is converted from its own
+        1&ndash;10 scale before it joins the Overall Design Score. It is
+        still reported here on the scale NIMA actually uses, and it remains
+        a third, independent view of the same picture.</p>
+      {% else %}
+      <p class="section-sub">NIMA could not look at this design, so there is
+        no second opinion for it. The assessment above is complete without
+        it.</p>
+      {% endif %}
+    </div>
+
+    <h3>Design Principle Scores</h3>
+    <p class="section-sub">Category scores for each principle, out of 100.</p>
+    <div class="cards">
+      {% for c in r.categories %}
+      <div class="card">
+        <h4>{{ c.name }} <span class="v">{{ c.score }}</span></h4>
+        <p>{{ c.summary }}</p>
+        <div class="bar {{ 'good' if c.score >= 75 else 'mid' if c.score >= 60 else 'low' }}"><i style="width: {{ c.score }}%"></i></div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <h3>Model detail</h3>
     <dl class="ai-meta">
       <div><dt>Model</dt><dd>{{ ai.label }}</dd></div>
       <div><dt>Model identifier</dt><dd class="mono">{{ ai.model }}</dd></div>
       <div><dt>Method</dt><dd>Zero-shot AI assessment using a pre-trained model</dd></div>
       <div><dt>Status</dt><dd class="{{ 'ai-ok' if ai.available else 'ai-off' }}">{{ ai.status }}</dd></div>
+      <div><dt>Second opinion</dt><dd class="mono">{{ nima.model }}</dd></div>
+      <div><dt>Second opinion status</dt><dd>{{ nima.status }}</dd></div>
     </dl>
     <p class="ai-scope">This is an AI-assisted assessment. It gives a general
       visual opinion of your design. The design-principle scores are
@@ -177,9 +319,23 @@
     {% if ai.available %}
     <p class="ai-note">{{ ai.explanation }}</p>
     {% endif %}
+    <p class="ai-note">Stored record: grade {{ r.grade }}, design-principle
+      overall {{ r.overall }}/100, combined
+      {% if combined.available %}{{ combined.score }}/100
+      ({{ combined.level }}){% else %}not available{% endif %}.</p>
   </div>
 </details>
+{% endif %}
 
 </main>
+
+<script>
+// Printing must show the detail the reader expanded, and the section
+// they had not opened yet - a printout is meant to be the whole record.
+window.addEventListener('beforeprint', function () {
+  document.querySelectorAll('details.detailed, details.tech').forEach(
+    function (el) { el.open = true; });
+});
+</script>
 </body>
 </html>

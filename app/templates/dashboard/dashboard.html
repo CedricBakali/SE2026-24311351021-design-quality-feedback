@@ -87,14 +87,6 @@
                             TOTAL DESIGNS
                         </span>
 
-                        <div class="stat-icon blue">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                                <path d="m3 16 5-5 4 4 3-3 6 6"></path>
-                            </svg>
-                        </div>
-
                     </div>
 
                     <div class="stat-number">
@@ -115,14 +107,6 @@
                         <span class="stat-label">
                             ASSESSMENTS
                         </span>
-
-                        <div class="stat-icon purple">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M9 11.5 11 13.5 15.5 9"></path>
-                                <path d="M12 3 4 6v6c0 4.5 3.2 7.9 8 9 4.8-1.1 8-4.5 8-9V6z"></path>
-                            </svg>
-                        </div>
 
                     </div>
 
@@ -145,24 +129,23 @@
                             AVERAGE SCORE
                         </span>
 
-                        <div class="stat-icon green">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 19 10 13"></path>
-                                <path d="M10 13V6"></path>
-                                <path d="M10 13h7"></path>
-                                <path d="m14 10 3 3 4-6"></path>
-                            </svg>
-                        </div>
-
                     </div>
 
                     <div class="stat-number">
-                        {% if average_score is not none %}{{ average_score }}{% else %}—{% endif %}
+                        {% if average_score is not none %}{{ average_score }}{% else %}&#8212;{% endif %}
                     </div>
 
                     <p>
-                        Overall design quality
+                        {% if average_score is not none %}
+                        Average combined score
+                        {% if unscored %}
+                        <br><span class="stat-note">{{ unscored }} earlier
+                        assessment{{ 's' if unscored != 1 else '' }} predate
+                        combined scoring</span>
+                        {% endif %}
+                        {% else %}
+                        No combined score yet
+                        {% endif %}
                     </p>
 
                 </div>
@@ -320,7 +303,11 @@
                     {% for a in assessments[:5] %}
                     <li>
                         <a href="{{ url_for('result', analysis_id=a.id) }}">{{ a.filename }}</a>
-                        — {{ a.overall }}/100 ({{ a.grade }})
+                        {% if a.combined_score is not none %}
+                        — {{ a.combined_score }}/100{% if a.combined_level %} ({{ a.combined_level }}){% endif %}
+                        {% else %}
+                        — Combined score not available for this assessment
+                        {% endif %}
                     </li>
                     {% endfor %}
                 </ul>

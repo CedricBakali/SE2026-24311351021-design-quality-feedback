@@ -127,6 +127,32 @@ def init_db() -> None:
         _ensure_column(conn, "analyses", "nima_model", "TEXT")
 
         # -----------------------------
+        # COMBINED SCORE + SUITABILITY (additive only)
+        # Added for the combined 0-100 score the supervisor asked for.
+        # Every column below is NEW: nothing is renamed, dropped or
+        # rewritten, so rows created before this migration stay intact
+        # with NULL here and are presented as "assessed before combined
+        # scoring" rather than being back-filled with invented numbers.
+        #
+        #   combined_score   0-100 blend of the available components
+        #   combined_level   quality band, e.g. "Very good"
+        #   combined_meta    JSON: which components were used/missing,
+        #                    the weights actually applied, partial flag
+        #   suitability      JSON: the four usage categories + outcome
+        #   image_*          the file's own properties, read once at
+        #                    analysis time so history never re-opens a
+        #                    file that may since have been deleted
+        # -----------------------------
+        _ensure_column(conn, "analyses", "combined_score", "INTEGER")
+        _ensure_column(conn, "analyses", "combined_level", "TEXT")
+        _ensure_column(conn, "analyses", "combined_meta", "TEXT")
+        _ensure_column(conn, "analyses", "suitability", "TEXT")
+        _ensure_column(conn, "analyses", "image_width", "INTEGER")
+        _ensure_column(conn, "analyses", "image_height", "INTEGER")
+        _ensure_column(conn, "analyses", "image_format", "TEXT")
+        _ensure_column(conn, "analyses", "image_size_bytes", "INTEGER")
+
+        # -----------------------------
         # DESIGN LABELS (AI training data)
         # One row per design a human judged. These labels teach the
         # aesthetic model in app/ai/.
@@ -232,7 +258,15 @@ def save_analysis(
     ai_factors: list | None = None,
     ai_model: str | None = None,
     nima_score: float | None = None,
-    nima_model: str | None = None
+    nima_model: str | None = None,
+    combined_score: int | None = None,
+    combined_level: str | None = None,
+    combined_meta: dict | None = None,
+    suitability: dict | None = None,
+    image_width: int | None = None,
+    image_height: int | None = None,
+    image_format: str | None = None,
+    image_size_bytes: int | None = None
 ) -> int:
     """
     Save an analysis belonging to a specific user.
@@ -249,6 +283,16 @@ def save_analysis(
             averaged together.
         nima_model: identifier of the NIMA checkpoint that produced
             nima_score.
+        combined_score: the single 0-100 score shown to ordinary users,
+            or None when no component was usable. Computed by
+            app/services/combined.py and never back-filled later.
+        combined_level: quality band for combined_score, or None.
+        combined_meta: which components were used/missing and the weights
+            applied, stored as JSON for the administrator's view.
+        suitability: the four-category usage assessment, stored as JSON so
+            history and reports reproduce it exactly.
+        image_width/image_height/image_format/image_size_bytes: the
+            uploaded file's own properties, read once at analysis time.
 
     Returns:
         int: ID of the newly created analysis.
@@ -273,9 +317,17 @@ def save_analysis(
                 ai_model,
                 nima_score,
                 nima_model,
+                combined_score,
+                combined_level,
+                combined_meta,
+                suitability,
+                image_width,
+                image_height,
+                image_format,
+                image_size_bytes,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_id,
@@ -290,6 +342,14 @@ def save_analysis(
                 ai_model,
                 nima_score,
                 nima_model,
+                combined_score,
+                combined_level,
+                json.dumps(combined_meta) if combined_meta else None,
+                json.dumps(suitability) if suitability else None,
+                image_width,
+                image_height,
+                image_format,
+                image_size_bytes,
                 datetime.now(timezone.utc)
                        .replace(tzinfo=None)
                        .isoformat(timespec="seconds")
@@ -302,6 +362,30 @@ def save_analysis(
 # =========================================================
 # CONVERT DATABASE ROW TO DICTIONARY
 # =========================================================
+
+def _row_get(row: sqlite3.Row, key: str, default=None):
+    """Read a column that may not exist on an older database.
+
+    ``_ensure_column`` adds every new column at start-up, but a row read
+    from a snapshot or a partially migrated file can still miss one.
+    Missing must mean "unknown", never an exception and never a zero.
+    """
+    try:
+        return row[key]
+    except IndexError:
+        return default
+
+
+def _row_json(row: sqlite3.Row, key: str):
+    """A JSON column as a Python value, or None when absent/empty."""
+    raw = _row_get(row, key)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+
 
 def _row_to_dict(row: sqlite3.Row) -> dict:
 
@@ -320,6 +404,16 @@ def _row_to_dict(row: sqlite3.Row) -> dict:
         "ai_model": row["ai_model"],
         "nima_score": row["nima_score"],
         "nima_model": row["nima_model"],
+        # NULL on every row created before combined scoring existed.
+        # Never computed retroactively: the report says so instead.
+        "combined_score": _row_get(row, "combined_score"),
+        "combined_level": _row_get(row, "combined_level"),
+        "combined_meta": _row_json(row, "combined_meta"),
+        "suitability": _row_json(row, "suitability"),
+        "image_width": _row_get(row, "image_width"),
+        "image_height": _row_get(row, "image_height"),
+        "image_format": _row_get(row, "image_format"),
+        "image_size_bytes": _row_get(row, "image_size_bytes"),
         "created_at": row["created_at"]
     }
 
@@ -393,6 +487,36 @@ def get_user_stats(user_id: int) -> dict:
             (user_id,)
         ).fetchall()
 
+        # Combined-score figures. Averages only ever cover rows that
+        # actually HAVE a combined score: rows from before combined
+        # scoring are counted in `unscored`, never averaged in as 0 and
+        # never given a number they were never assessed with.
+        combined_row = conn.execute(
+            """
+            SELECT AVG(combined_score)          AS average,
+                   MAX(combined_score)          AS best,
+                   COUNT(combined_score)        AS scored,
+                   COUNT(*) - COUNT(combined_score) AS unscored
+            FROM analyses
+            WHERE user_id = ?
+            """,
+            (user_id,)
+        ).fetchone()
+
+        level_rows = conn.execute(
+            """
+            SELECT combined_level, COUNT(*) AS n
+            FROM analyses
+            WHERE user_id = ?
+              AND combined_level IS NOT NULL
+            GROUP BY combined_level
+            ORDER BY n DESC
+            """,
+            (user_id,)
+        ).fetchall()
+
+        scored = combined_row["scored"]
+
         return {
             "total": row["total"],
             "average": round(row["average"]) if row["total"] else None,
@@ -400,6 +524,13 @@ def get_user_stats(user_id: int) -> dict:
             "weakest": row["weakest"] if row["total"] else None,
             "last_activity": row["last_activity"],
             "grades": {r["grade"]: r["n"] for r in grade_rows},
+            # --- combined score (what an ordinary user sees) ---
+            "combined_average": (round(combined_row["average"])
+                                 if scored else None),
+            "combined_best": (combined_row["best"] if scored else None),
+            "combined_count": scored,
+            "unscored": combined_row["unscored"],
+            "levels": {r["combined_level"]: r["n"] for r in level_rows},
         }
 
 
@@ -427,6 +558,27 @@ def get_analysis(
               AND user_id = ?
             """,
             (analysis_id, user_id)
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return _row_to_dict(row)
+
+
+def get_analysis_by_id(analysis_id: int) -> dict | None:
+    """Get one assessment regardless of who owns it.
+
+    Only the admin path calls this - ``get_analysis()`` stays scoped to a
+    single user so an ordinary request can never reach somebody else's
+    record.
+    """
+
+    with get_connection() as conn:
+
+        row = conn.execute(
+            "SELECT * FROM analyses WHERE id = ?",
+            (analysis_id,)
         ).fetchone()
 
         if row is None:

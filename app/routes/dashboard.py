@@ -18,20 +18,27 @@ def dashboard():
     # Get user information
     user = get_user_by_id(user_id)
 
-    # Get user's assessment history
+    # Recent designs for the activity list (display only).
     assessments = get_history(user_id)
 
-    # Calculate dashboard statistics
-    total_designs = len(assessments)
-    assessments_completed = len(assessments)
+    # Dashboard statistics.
+    #
+    # These used to be worked out from get_history(), which is capped at
+    # 20 rows, so anyone with more than 20 designs was shown a wrong total
+    # and an average taken over only the newest 20. Every figure now comes
+    # from get_user_stats(), which counts every row.
+    #
+    # The average is the COMBINED score - the number the user is actually
+    # shown on the result page - and it only averages rows that have one.
+    # Assessments from before combined scoring are reported in `unscored`
+    # rather than dragged into the average as zero.
+    stats = get_user_stats(user_id)
 
-    if assessments:
-        average_score = round(
-            sum(item["overall"] for item in assessments)
-            / len(assessments)
-        )
-    else:
-        average_score = None
+    total_designs = stats["total"]
+    assessments_completed = stats["total"]
+    average_score = stats["combined_average"]
+    combined_count = stats["combined_count"]
+    unscored = stats["unscored"]
 
     return render_template(
         "dashboard/dashboard.html",
@@ -39,7 +46,10 @@ def dashboard():
         assessments=assessments,
         total_designs=total_designs,
         assessments_completed=assessments_completed,
-        average_score=average_score
+        average_score=average_score,
+        combined_count=combined_count,
+        unscored=unscored,
+        stats=stats,
     )
 
 

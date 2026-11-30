@@ -31,7 +31,7 @@ Supporting `app/ai/` (`clip_analyzer.py` and `nima_analyzer.py` — both live; `
 - Admin: separate `/admin/` dashboard (stats, recent activity), user list, per-user detail, enable/disable accounts; all role-guarded backend-side.
 - Persistence: `users` and `analyses` tables, per-user isolation (`WHERE user_id = ?`), last-30 history.
 - Dashboard: total designs, assessments completed, average score, recent assessments — all from the database.
-- Reports: simple-English result page with the Design Quality Score and the AI Visual Assessment kept apart, a collapsible Technical AI Details block, a Full Report, and a Print / Save-as-PDF button (`@media print` styles in `result.css` / `report.css`).
+- Reports: simple-English result page with the Design Quality Score and the AI Visual Assessment kept apart, a collapsible Technical AI Details block, a Full Report, a Print / Save-as-PDF button (`@media print` styles in `result.css` / `report.css`), and a Download Report button that builds a genuine `application/pdf` file with ReportLab - keeping the computer-vision, CLIP and NIMA components separately labelled.
 - Security: hashed passwords, server-side role checks, session-bound CSRF tokens on every form, per-owner access control on `/static/uploads/`, random persisted secret key, debug mode off by default.
 - Tests: `pytest tests/` — 128 tests (analysis, auth, scoring/feedback, upload + isolation, report wording, CLIP, NIMA real inference, security, upload privacy, CSRF) on an isolated temp DB.
 

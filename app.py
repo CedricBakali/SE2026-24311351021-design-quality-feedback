@@ -8,18 +8,32 @@ from __future__ import annotations
 
 import base64
 import datetime
+import io
 import os
 import secrets
 import uuid
 
-from flask import (Flask, Response, abort, flash, jsonify, redirect,
-                   render_template, request, session, url_for)
+from flask import (Flask, abort, flash, jsonify, redirect,
+                   render_template, request, send_file, session, url_for)
 from werkzeug.utils import secure_filename
 
 from app.models import database
 from app.models.user import get_user_by_id
 from app.services.analysis import analyze_image
+from app.services.combined import combine
 from app.services.feedback import build_feedback
+from app.services.pdf_report import build_pdf
+from app.services.plain_language import (
+    appearance_comment,
+    final_recommendation,
+    main_suggestion,
+    translate,
+)
+from app.services.suitability import (
+    SHORT_OUTCOME,
+    assess_suitability,
+    read_image_properties,
+)
 from app.ai import clip_analyzer, model_loader, nima_analyzer
 from app.routes.auth import auth_bp, login_required
 from app.routes.dashboard import dashboard_bp
@@ -391,10 +405,56 @@ def analyze():
         nima_score = float(nima["score"])
         nima_model = nima.get("model") or nima_analyzer.MODEL_ID
 
+    # ------------------------------------------------------------------
+    # The single combined score (0-100) an ordinary user is shown.
+    #
+    # Built from whichever of the three components actually exist. A
+    # missing component is dropped and the remaining weights renormalise;
+    # it is never treated as zero. When nothing is usable there is no
+    # combined score at all - a meta record saying so is stored instead of
+    # a number, so the result page can explain the absence honestly.
+    # ------------------------------------------------------------------
+    combined = combine(
+        cv_score=result.overall,
+        clip_score=ai_score,
+        nima_score=nima_score,
+    )
+    combined_meta = combined if combined is not None else {
+        "score": None,
+        "level": "",
+        "partial": True,
+        "used": [],
+        "missing": ["cv", "clip", "nima"],
+        "weights": {},
+        "native": {},
+        "converted": {},
+        "unavailable": True,
+    }
+
+    # ------------------------------------------------------------------
+    # Image properties + automatic usage suitability. Read once, here, so
+    # history and reports never have to re-open a file that may later be
+    # deleted. No purpose is chosen by the user: all four categories are
+    # assessed every time.
+    # ------------------------------------------------------------------
+    props = read_image_properties(abs_path)
+    suitability = assess_suitability(
+        props,
+        quality_score=combined["score"] if combined else None,
+    )
+
     analysis_id = database.save_analysis(
         session["user_id"], safe, rel_path, result,
         ai_score=ai_score, ai_factors=ai_factors, ai_model=ai_model,
         nima_score=nima_score, nima_model=nima_model,
+        combined_score=combined["score"] if combined else None,
+        combined_level=combined["level"] if combined else None,
+        combined_meta=combined_meta,
+        suitability=suitability,
+        image_width=props.get("width"),
+        image_height=props.get("height"),
+        image_format=props.get("format"),
+        image_size_bytes=props.get("size_bytes"),
     )
     if wants_json:
         return jsonify({
@@ -475,6 +535,47 @@ def _ai_panel(record: dict) -> dict:
 # Full assessment report: viewing it and downloading it.
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Role-aware presentation.
+#
+# There is no global "hide technical details" switch any more. What a page
+# shows is decided per request from the account's role in the DATABASE
+# (re-read, never trusted from the session cookie), so an administrator
+# sees the component scores, the eight principle scores and the model
+# identifiers while an ordinary user sees only the combined score, the
+# quality level, the usage suitability and the plain-English feedback.
+# ---------------------------------------------------------------------------
+TECHNICAL_SECTION_TITLE = "Technical AI Details"
+
+
+def _show_details() -> bool:
+    """True only for an active administrator. Never raises."""
+    user_id = session.get("user_id")
+    if not user_id:
+        return False
+    try:
+        user = get_user_by_id(user_id)
+    except Exception:  # noqa: BLE001 - presentation must not break a page
+        return False
+    return user is not None and user["role"] == "admin"
+
+
+def _lookup_analysis(analysis_id: int, allow_admin: bool) -> dict:
+    """One analysis, owner-scoped, with an admin escape hatch.
+
+    A miss is always a 404 so the existence of other people's reports is
+    never confirmed to an ordinary user.
+    """
+    record = database.get_analysis(analysis_id, session["user_id"])
+    if record is None and allow_admin:
+        user = get_user_by_id(session["user_id"])
+        if user is not None and user["role"] == "admin":
+            record = database.get_analysis_by_id(analysis_id)
+    if record is None:
+        abort(404)
+    return record
+
+
 def _date_label(value) -> str:
     """Turn the stored timestamp into a date a person can read.
 
@@ -526,6 +627,25 @@ def _preview_src(record: dict, download: bool) -> str:
             "bmp": "bmp", "gif": "gif"}.get(ext, "png")
     encoded = base64.b64encode(data).decode("ascii")
     return f"data:image/{mime};base64,{encoded}"
+
+
+def _design_image_path(record: dict) -> str:
+    """Absolute path of the stored design for the PDF, or "" if unreadable.
+
+    Same guard as _preview_src: only a bare file name, and only from
+    inside the upload folder, so no caller can read outside it.
+    """
+    rel = record.get("image_path") or ""
+    if not rel:
+        return ""
+    name = rel.replace("\\", "/").rsplit("/", 1)[-1]
+    root = os.path.realpath(UPLOAD_DIR)
+    path = os.path.realpath(os.path.join(root, name))
+    if not path.startswith(root + os.sep):
+        return ""
+    if not os.path.isfile(path):
+        return ""
+    return path
 
 
 #: Bands for NIMA's own 0-10 scale, in the same spirit as AI_BANDS:
@@ -636,17 +756,135 @@ def _nima_panel(record: dict) -> dict:
     return panel
 
 
-def _report_context(analysis_id: int, download: bool) -> dict:
-    """Everything both report pages need. Never invents a value."""
-    record = database.get_analysis(analysis_id, session["user_id"])
-    if record is None:
-        abort(404)
+def _combined_panel(record: dict) -> dict:
+    """The single 0-100 score an ordinary user is shown. Never raises.
+
+    Two different absences are told apart on purpose:
+
+    * ``legacy`` - the record predates combined scoring, so nothing was
+      ever stored for it. Nothing is computed retroactively.
+    * otherwise - the assessment ran but no component was usable, so there
+      genuinely is no combined score to show.
+    """
+    meta = record.get("combined_meta")
+    score = record.get("combined_score")
+
+    if score is None and meta is None:
+        return {
+            "available": False,
+            "legacy": True,
+            "score": None,
+            "level": "",
+            "partial": False,
+            "meta": {},
+            "note": ("This assessment was made before combined scoring "
+                     "was introduced, so no combined score is stored "
+                     "for it."),
+        }
+
+    if score is None:
+        return {
+            "available": False,
+            "legacy": False,
+            "score": None,
+            "level": "",
+            "partial": True,
+            "meta": meta or {},
+            "note": ("None of the three measurements could be taken for "
+                     "this image, so no combined score could be "
+                     "calculated."),
+        }
+
+    meta = meta or {}
+    return {
+        "available": True,
+        "legacy": False,
+        "score": int(score),
+        "level": record.get("combined_level") or "",
+        "partial": bool(meta.get("partial")),
+        "meta": meta,
+        "note": "",
+    }
+
+
+def _suitability_panel(record: dict) -> dict:
+    """The stored four-category usage assessment, or an honest absence.
+
+    ``short`` is added here rather than stored: the compact result page
+    needs one phrase per outcome, while the stored record keeps the full
+    outcome name. Presentation only - no outcome is altered.
+    """
+    data = record.get("suitability")
+    if not data:
+        return {
+            "available": False,
+            "categories": [],
+            "overall": "",
+            "best_use": "",
+            "best_outcome": "",
+            "note": ("Usage guidance is not available for assessments "
+                     "made before this feature was added."),
+            "disclaimer": "",
+        }
+    categories = [
+        dict(category,
+             short=SHORT_OUTCOME.get(category.get("outcome"), ""))
+        for category in (data.get("categories") or [])
+        if isinstance(category, dict)
+    ]
+    return dict(data,
+                categories=categories,
+                available=bool(data.get("available", True)),
+                note="")
+
+
+def _plain_panel(record: dict) -> dict:
+    """Plain-English positives / improvements for this record."""
+    return translate(record.get("categories") or [])
+
+
+def _recommendation(combined: dict, suitability: dict,
+                    plain: dict) -> str:
+    """The closing sentence, assembled from values already computed."""
+    improvements = plain.get("improvements") or []
+    top_label = improvements[0]["label"] if improvements else ""
+    suit_ok = bool(suitability.get("available"))
+    return final_recommendation(
+        level=combined.get("level") or "",
+        best_use=suitability.get("best_use") or "" if suit_ok else "",
+        best_outcome=suitability.get("best_outcome") or "" if suit_ok else "",
+        improvement_label=top_label,
+        suitability_available=suit_ok,
+    )
+
+
+def _report_context(analysis_id: int, download: bool,
+                    allow_admin: bool = False) -> dict:
+    """Everything both report pages need. Never invents a value.
+
+    ``allow_admin`` lets an administrator open a report that belongs to
+    somebody else. Regular users still only ever see their own: the
+    lookup below is scoped to the session's user id, and a miss is a 404
+    so the existence of other people's reports is never confirmed.
+
+    ``show_details`` is role-aware and read fresh from the database, so
+    the technical section appears for administrators and for nobody else.
+    """
+    record = _lookup_analysis(analysis_id, allow_admin)
+    combined = _combined_panel(record)
+    suitability = _suitability_panel(record)
+    plain = _plain_panel(record)
     return {
         "r": record,
         "fb": build_feedback(record["categories"]),
+        "plain": plain,
+        "combined": combined,
+        "suit": suitability,
+        "recommendation": _recommendation(combined, suitability, plain),
         "ai": _ai_panel(record),
         "nima": _nima_panel(record),
         "download": download,
+        "show_details": _show_details(),
         "css": _report_css(),
         "preview_src": _preview_src(record, download),
         "when": _date_label(record.get("created_at")),
@@ -656,34 +894,73 @@ def _report_context(analysis_id: int, download: bool) -> dict:
 @app.route("/report/<int:analysis_id>")
 @login_required
 def report(analysis_id: int):
-    """The complete assessment, as a readable document."""
+    """The complete assessment, as a readable document.
+
+    Owners read their own report; administrators may read any. The page
+    itself decides what to reveal from the viewer's role, so the HTML
+    report and the downloaded PDF always agree.
+    """
     return render_template("analysis/report.html",
-                           **_report_context(analysis_id, download=False))
+                           **_report_context(analysis_id, download=False,
+                                             allow_admin=True))
 
 
 @app.route("/report/<int:analysis_id>/download")
 @login_required
 def report_download(analysis_id: int):
-    """The same document as a self-contained file the user can keep."""
-    ctx = _report_context(analysis_id, download=True)
-    body = render_template("analysis/report.html", **ctx)
-    filename = f"DesignScore-Report-{analysis_id}.html"
-    return Response(body, mimetype="text/html", headers={
-        "Content-Disposition": f'attachment; filename="{filename}"',
-    })
+    """The assessment as a genuine PDF file.
+
+    This used to render the HTML report and return it with an attachment
+    header, so the browser saved markup named .html. It now builds a real
+    PDF from the same stored numbers and sends it as application/pdf.
+
+    Owners download their own report; administrators may download any.
+    """
+    ctx = _report_context(analysis_id, download=True, allow_admin=True)
+    pdf = build_pdf(ctx, image_path=_design_image_path(ctx["r"]))
+    return send_file(
+        io.BytesIO(pdf),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name="DesignScore_Assessment_Report.pdf",
+    )
 
 
 @app.route("/result/<int:analysis_id>")
 @login_required
 def result(analysis_id: int):
-    record = database.get_analysis(analysis_id, session["user_id"])
-    if record is None:
-        abort(404)
-    fb = build_feedback(record["categories"])
-    return render_template("analysis/result.html", r=record, fb=fb,
-                           ai=_ai_panel(record),
-                           nima=_nima_panel(record),
-                           when=_date_label(record.get("created_at")))
+    """The result page.
+
+    Owners see their own; administrators may open any (the same rule the
+    PDF download already used, so the two never disagree). What the page
+    REVEALS is then decided by ``show_details``, which is the viewer's
+    role read fresh from the database - not a global flag.
+    """
+    record = _lookup_analysis(analysis_id, allow_admin=True)
+    combined = _combined_panel(record)
+    suitability = _suitability_panel(record)
+    plain = _plain_panel(record)
+    return render_template(
+        "analysis/result.html",
+        r=record,
+        fb=build_feedback(record["categories"]),
+        plain=plain,
+        combined=combined,
+        suit=suitability,
+        recommendation=_recommendation(combined, suitability, plain),
+        # The two short lines of the simplified default view. Both are
+        # derived from values already computed for THIS assessment.
+        appearance=appearance_comment(
+            level=combined.get("level") or "",
+            positives=plain["positives"],
+            improvements=plain["improvements"],
+        ),
+        main_fix=main_suggestion(plain["improvements"]),
+        ai=_ai_panel(record),
+        nima=_nima_panel(record),
+        show_details=_show_details(),
+        when=_date_label(record.get("created_at")),
+    )
 
 
 @app.route("/history")

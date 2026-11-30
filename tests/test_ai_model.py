@@ -254,7 +254,7 @@ def _fake_ai(score=73, available=True, factors=None):
 
 
 def test_report_shows_ai_panel_when_clip_available(client, logged_client,
-                                                   monkeypatch):
+                                                   admin_client, monkeypatch):
     from app.ai import clip_analyzer
     monkeypatch.setattr(clip_analyzer, "analyze_with_ai",
                         lambda _path: _fake_ai(score=73))
@@ -262,25 +262,38 @@ def test_report_shows_ai_panel_when_clip_available(client, logged_client,
     rv = _png_upload(logged_client)
     assert rv.status_code == 302
 
-    html = logged_client.get(rv.location).data.decode()
-    # The section was renamed for normal users; the technical evidence is
-    # still present further down the page under "Technical AI Details".
+    # Role-gated: the AI panel, its score and the model identifier belong
+    # to the administrator's view (_show_details() reads the role from the
+    # database on every request).
+    html = admin_client.get(rv.location).data.decode()
     assert "AI Aesthetic Opinion" in html
     assert "ai-panel" in html
     assert "73/100" in html
-    # Model identity is shown honestly.
+    assert "Technical AI Details" in html
     assert "openai/clip-vit-base-patch32" in html
     assert "CLIP (OpenAI CLIP)" in html
-    assert "Available" in html
-    # Scope: the AI is general, the principles are CV.
-    assert "general" in html
-    assert "separately through computer-vision analysis" in html
+    # Scope still reads plainly on the score card itself.
+    assert "A separate AI opinion" in html
+
+    # An ordinary reader gets the combined score instead - none of it.
+    ordinary = logged_client.get(rv.location).data.decode()
+    assert "AI Aesthetic Opinion" not in ordinary
+    assert "ai-panel" not in ordinary
+    assert "Technical AI Details" not in ordinary
+    assert "openai/clip-vit-base-patch32" not in ordinary
+    assert "CLIP (OpenAI CLIP)" not in ordinary
+    assert "separately through computer-vision analysis" not in ordinary
+    assert "A separate AI opinion" not in ordinary
+    # What replaces it.
+    assert "Overall Design Score" in ordinary
+
     # Regression: HTML entities must never leak as literal text. The
     # explanation is built in Python and then escaped by Jinja, so it has
     # to use real Unicode characters, not &mdash; / &rsquo;.
-    assert "&mdash;" not in html
-    assert "&rsquo;" not in html
-    assert "&amp;mdash;" not in html
+    for page in (html, ordinary):
+        assert "&mdash;" not in page
+        assert "&rsquo;" not in page
+        assert "&amp;mdash;" not in page
     # Regression: the comparison sentence needs its "than".
     assert "points higher the " not in html
     assert "points lower the " not in html
@@ -303,7 +316,7 @@ def test_ai_score_and_model_are_stored(client, logged_client, monkeypatch):
 
 
 def test_report_shows_unavailable_when_clip_is_not(client, logged_client,
-                                                   monkeypatch):
+                                                   admin_client, monkeypatch):
     """CLIP unavailable -> ai_score stays NULL and the report says so."""
     from app.ai import clip_analyzer
     monkeypatch.setattr(clip_analyzer, "analyze_with_ai",
@@ -318,14 +331,29 @@ def test_report_shows_unavailable_when_clip_is_not(client, logged_client,
     assert record["ai_score"] is None
     assert record["ai_model"] is None
 
-    html = logged_client.get(rv.location).data.decode()
+    # The administrator still gets the honest "it did not run" wording.
+    html = admin_client.get(rv.location).data.decode()
     assert "AI Aesthetic Opinion" in html
-    assert "Unavailable" in html
-    # The rule-based report must still be complete.
+    assert "Not available" in html
+    assert "The AI could not look at this design" in html
+    # The design-principle report is still complete.
     assert "Category scores" in html
 
+    # The raw status vocabulary belongs to that view alone.
+    ordinary = logged_client.get(rv.location).data.decode()
+    assert "AI Aesthetic Opinion" not in ordinary
+    assert "Unavailable" not in ordinary
+    assert "Category scores" not in ordinary
+    # ...and the ordinary report is complete anyway: the combined score
+    # simply drops the missing component instead of scoring it as zero.
+    assert "Overall Design Score" in ordinary
+    assert "What is working well" in ordinary
+    assert record["combined_score"] is not None
+    assert "clip" in record["combined_meta"]["missing"]
 
-def test_upload_survives_a_broken_clip(client, logged_client, monkeypatch):
+
+def test_upload_survives_a_broken_clip(client, logged_client, admin_client,
+                                       monkeypatch):
     """An AI that raises must never stop the rule-based report."""
     from app.ai import clip_analyzer
 
@@ -338,9 +366,18 @@ def test_upload_survives_a_broken_clip(client, logged_client, monkeypatch):
     assert rv.status_code == 302
     assert rv.location.startswith("/result/")
 
-    html = logged_client.get(rv.location).data.decode()
+    # The plain report renders for an ordinary user, with no status word
+    # anywhere on it...
+    ordinary = logged_client.get(rv.location).data.decode()
+    assert "What is working well" in ordinary
+    assert "Overall Design Score" in ordinary
+    assert "Unavailable" not in ordinary
+    assert "Category scores" not in ordinary
+
+    # ...and the administrator can still see what happened.
+    html = admin_client.get(rv.location).data.decode()
     assert "Category scores" in html
-    assert "Unavailable" in html
+    assert "Technical AI Details" in html
 
 
 def test_rule_based_score_is_unchanged_by_the_ai(client, logged_client,

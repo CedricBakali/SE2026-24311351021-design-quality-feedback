@@ -1,8 +1,12 @@
 """User-facing results experience: wording, full report, download, nav.
 
-These tests guard the presentation layer only. They never change a score:
-the design-quality score stays the mean of the category scores and the AI
-score stays whatever clip_analyzer returned.
+These tests guard the presentation layer for an ORDINARY user. They never
+change a score: the rule-based score stays the mean of the category
+scores, the AI score stays whatever clip_analyzer returned, and the
+combined score is computed from those by app/services/combined.py.
+
+Role-gated technical content - component scores, the eight principle
+scores, model identifiers - is covered in tests/test_role_visibility.py.
 """
 from __future__ import annotations
 
@@ -24,6 +28,23 @@ def _analysis_id(rv) -> int:
     assert rv.status_code == 302
     assert rv.location.startswith("/result/")
     return int(rv.location.rsplit("/", 1)[1])
+
+
+def pdf_text(data: bytes) -> str:
+    """The readable text inside a generated PDF, with runs of whitespace
+    collapsed.
+
+    PDF draws each line as a positioned fragment, so the same sentence
+    comes back split differently depending on the page width. Folding the
+    whitespace lets a test assert on a phrase rather than on a line break.
+    """
+    import re
+
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data))
+    text = " ".join((page.extract_text() or "") for page in reader.pages)
+    return re.sub(r"\s+", " ", text)
 
 
 def _fake_ai(score=44, available=True):
@@ -64,39 +85,66 @@ def test_result_page_never_shows_raw_lean_language(client, logged_client,
     assert "prompt-pair" not in html
 
 
-def test_result_page_uses_simple_ai_words(client, logged_client, monkeypatch):
+def test_result_page_shows_plain_english_to_ordinary_users(client,
+                                                           logged_client,
+                                                           monkeypatch):
+    """An ordinary reader gets one score and wording they can act on.
+
+    The CLIP panel, its score and its explanation are technical material:
+    they belong to the role-gated block, not to this view.
+    """
     _with_ai(monkeypatch, score=44)
     analysis_id = _analysis_id(_png_upload(logged_client, "simple.png",
                                            (60, 120, 200)))
 
     html = logged_client.get(f"/result/{analysis_id}").data.decode()
-    assert "AI Aesthetic Opinion" in html
-    assert "44/100" in html
-    # 44 sits below the lowest band.
-    assert "Needs improvement" in html
-    # The two headings that explain the separation to a beginner.
-    assert "Design Quality Score" in html
-    assert "A separate AI opinion" in html
+    assert "Overall Design Score" in html
+    assert "Where this design will work best" in html
+    assert "What is working well" in html
+    assert "Recommendation" in html
+    # The component panel is not part of an ordinary user's page.
+    assert "AI Aesthetic Opinion" not in html
+    assert "Design Quality Score" not in html
+    assert "A separate AI opinion" not in html
 
 
 def test_result_page_hides_the_technical_detail(client, logged_client,
                                                 monkeypatch):
-    """Technical evidence stays available, but folded away by default."""
+    """The technical block is ROLE-GATED, not switched off globally.
+
+    ``_show_details()`` in app.py re-reads the account's role from the
+    database on every request, so an ordinary account never receives the
+    model identifier, the method, the status, the component scores or the
+    eight principle scores - on the result page, the full report and the
+    downloadable PDF alike. The same request as an administrator does
+    receive them (see tests/test_role_visibility.py).
+    """
     _with_ai(monkeypatch, score=73)
     analysis_id = _analysis_id(_png_upload(logged_client, "hidden.png",
                                            (90, 120, 60)))
 
     html = logged_client.get(f"/result/{analysis_id}").data.decode()
-    assert "<details class=\"tech\">" in html
-    assert "<summary>Technical AI Details</summary>" in html
-    # ...and it still records the model honestly when opened.
-    assert "openai/clip-vit-base-patch32" in html
-    assert "CLIP (OpenAI CLIP)" in html
+    assert "Technical AI Details" not in html
+    assert "<details class=\"tech\">" not in html
+    assert "openai/clip-vit-base-patch32" not in html
+    assert "CLIP (OpenAI CLIP)" not in html
+    assert "Design Principle Scores" not in html
+    assert "AI Aesthetic Opinion" not in html
+    # What replaces it: the combined score and the plain feedback.
+    assert "Overall Design Score" in html
+    assert "What is working well" in html
 
 
-def test_result_page_never_combines_the_two_scores(client, logged_client,
-                                                   monkeypatch):
-    """overall is the category mean; ai_score is separate. No blend."""
+def test_result_page_stores_components_apart_and_shows_one_score(
+        client, logged_client, monkeypatch):
+    """Each component keeps its own column and its own scale in the
+    database; the page shows a single combined number instead of three.
+
+    The rule-based score is still exactly the category mean, CLIP is
+    still whatever the model returned, and NIMA is still on its native
+    0-10 scale - the combined score is an ADDITIONAL stored value, not a
+    replacement for any of them.
+    """
     _with_ai(monkeypatch, score=95)
     rv = _png_upload(logged_client, "separate.png", (30, 30, 200))
     analysis_id = _analysis_id(rv)
@@ -107,10 +155,23 @@ def test_result_page_never_combines_the_two_scores(client, logged_client,
     assert record["overall"] == round(
         sum(c["score"] for c in cats) / len(cats))
     assert record["ai_score"] == 95
+    assert record["nima_score"] is None or 0 <= record["nima_score"] <= 10
+
+    # The combined score is stored alongside them, never instead of them.
+    assert record["combined_score"] is not None
+    assert 0 <= record["combined_score"] <= 100
+    assert record["combined_level"]
+    assert record["combined_meta"]["used"]
 
     html = logged_client.get(f"/result/{analysis_id}").data.decode()
-    assert f"{record['overall']}/100" in html
-    assert "95/100" in html
+    # The score is split across markup, so compare against the text.
+    import re as _re
+    visible = _re.sub(r"<[^>]+>", "", html)
+    assert f"{record['combined_score']}/100" in visible
+    # ...but the individual components are not on an ordinary user's page.
+    assert "Design Quality Score" not in html
+    assert "AI Aesthetic Opinion" not in html
+    assert "Design Principle Scores" not in html
 
 
 def _user_id(client) -> int:
@@ -135,6 +196,27 @@ def test_result_page_links_to_the_full_report(client, logged_client,
     assert f'href="/report/{analysis_id}"' in html
 
 
+def test_result_page_offers_the_download_too(client, logged_client,
+                                             monkeypatch):
+    """An upload lands on the result page, so the download lives there too.
+
+    The report page has its own button; this one makes sure a reader who
+    never opens the full report can still save the PDF in one click.
+    """
+    _with_ai(monkeypatch, score=44)
+    analysis_id = _analysis_id(_png_upload(logged_client, "dl.png"))
+
+    html = logged_client.get(f"/result/{analysis_id}").data.decode()
+    assert "Download Report" in html
+    assert f'href="/report/{analysis_id}/download"' in html
+
+    # ...and it really is the PDF endpoint, not the report page.
+    rv = logged_client.get(f"/report/{analysis_id}/download")
+    assert rv.status_code == 200
+    assert rv.mimetype == "application/pdf"
+    assert rv.data[:5] == b"%PDF-"
+
+
 def test_full_report_renders_every_section(client, logged_client,
                                            monkeypatch):
     _with_ai(monkeypatch, score=44)
@@ -149,52 +231,87 @@ def test_full_report_renders_every_section(client, logged_client,
         "Design Assessment Report",
         "Your Design",
         "Assessed on",
-        "Design Quality Score",
-        "AI Aesthetic Opinion",
-        "Design Principle Scores",
-        "Category scores for each principle, out of 100",
-        "Strengths",
-        "Areas to Improve",
-        "Recommended Actions",
-        "AI Assessment Summary",
-        "Technical AI Details",
+        "Overall Design Score",
+        "Where This Design Will Work Best",
+        "What Is Working Well",
+        "Recommendation",
         "Download Report",
-        # simple AI wording, no raw percentages
-        "Overall visual impression",
-        "Visual appeal",
-        "Professional appearance",
-        "Visual impact",
     ):
         assert needle in html, needle
 
     # No technical lean language, no unexplained jargon on the report.
     assert "positive lean" not in html
     assert "negative lean" not in html
-    # Every principle is listed.
-    for name in ("Color", "Contrast", "Alignment", "White Space",
-                 "Typography", "Readability", "Layout", "Visual Hierarchy"):
-        assert name in html, name
+    # Role-gated: an ordinary reader gets no component or principle scores.
+    assert "Technical AI Details" not in html
+    assert "<details class=\"tech\">" not in html
+    assert "Design Quality Score" not in html
+    assert "AI Aesthetic Opinion" not in html
+    assert "Design Principle Scores" not in html
+    assert "openai/clip-vit-base-patch32" not in html
+    # ...including the technical principle table with its per-category
+    # scores and jargon summaries.
+    assert "What we found" not in html
+    assert "Category scores for each principle" not in html
 
 
-def test_full_report_download_is_self_contained(client, logged_client,
-                                                monkeypatch):
-    """The saved file carries its own CSS and its own preview image."""
+def test_full_report_download_is_a_genuine_pdf(client, logged_client,
+                                               monkeypatch):
+    """The saved file is a real PDF carrying the real assessment numbers."""
     _with_ai(monkeypatch, score=44)
     analysis_id = _analysis_id(_png_upload(logged_client, "saved.png",
                                            (10, 140, 90)))
 
     rv = logged_client.get(f"/report/{analysis_id}/download")
     assert rv.status_code == 200
-    assert "attachment" in rv.headers.get("Content-Disposition", "")
-    assert f"DesignScore-Report-{analysis_id}.html" in \
-        rv.headers.get("Content-Disposition", "")
 
-    body = rv.data.decode()
-    assert "<style>" in body                    # CSS is inlined
-    assert "data:image/png;base64," in body     # preview is embedded
-    assert "44/100" in body
-    assert "Design Principle Scores" in body
-    assert "Technical AI Details" in body
+    # 1-4: correct status, MIME type, PDF signature and filename.
+    assert rv.mimetype == "application/pdf"
+    assert rv.headers.get("Content-Type", "").startswith("application/pdf")
+    assert rv.data[:5] == b"%PDF-"
+    disposition = rv.headers.get("Content-Disposition", "")
+    assert "attachment" in disposition
+    assert "DesignScore_Assessment_Report.pdf" in disposition
+    # A renamed HTML file would still begin with markup, not a PDF header.
+    assert b"<!DOCTYPE" not in rv.data[:64]
+
+    # 5: the report's actual contents, read back out of the PDF.
+    text = pdf_text(rv.data)
+    assert "Design Assessment Report" in text        # report title
+    record = _record(logged_client, analysis_id)
+    assert record["combined_score"] is not None
+    assert f"{int(record['combined_score'])}/100" in text
+    assert "Overall Design Score" in text
+    assert "Where This Design Will Work Best" in text
+    assert "What Is Working Well" in text
+    assert "Recommendation" in text
+    # An ordinary user's PDF carries no component or principle scores.
+    assert "Design Principle Scores" not in text
+    assert "AI Assessment Summary" not in text
+    assert "Technical AI Details" not in text
+    assert "openai/clip-vit-base-patch32" not in text
+    assert "AI Aesthetic Opinion" not in text
+    assert "Design Quality Score" not in text
+    # The uploaded design itself is embedded in the file.
+    from pypdf import PdfReader
+    reader = PdfReader(io.BytesIO(rv.data))
+    assert sum(len(list(page.images)) for page in reader.pages) >= 1
+
+    # The assessment date is printed on the report.
+    import datetime
+    stamp = datetime.datetime.fromisoformat(record["created_at"])
+    assert f"Assessed on {stamp.day} {stamp.strftime('%B %Y')}" in text
+
+    # 7: the page people read in the browser is untouched by all this.
+    page = logged_client.get(f"/report/{analysis_id}")
+    assert page.status_code == 200
+    assert "<!DOCTYPE html>" in page.data.decode()
+    assert "Overall Design Score" in page.data.decode()
+
+
+def _record(client, analysis_id: int) -> dict:
+    from app.models import database
+    return database.get_analysis(analysis_id, _user_id(client))
 
 
 def test_report_is_private_to_its_owner(test_app, logged_client,
@@ -235,10 +352,21 @@ def test_report_still_works_when_the_ai_is_unavailable(client, logged_client,
     rv = logged_client.get(f"/report/{analysis_id}")
     assert rv.status_code == 200
     html = rv.data.decode()
-    assert "Design Principle Scores" in html
-    assert "Not available" in html
-    assert "Unavailable" in html          # recorded honestly, in the detail
-    assert "There is no AI opinion for this design" in html
+    assert "Overall Design Score" in html
+    assert "Where This Design Will Work Best" in html
+    assert "What Is Working Well" in html
+    # The raw status row only ever appears in the role-gated block.
+    assert "Unavailable" not in html
+    assert "Technical AI Details" not in html
+
+    # A missing component is dropped and the rest renormalise - the
+    # combined score still exists, and CLIP is recorded as missing.
+    record = _record(logged_client, analysis_id)
+    assert record["ai_score"] is None
+    assert record["combined_score"] is not None
+    assert record["combined_meta"]["partial"] is True
+    assert "clip" in record["combined_meta"]["missing"]
+    assert "clip" not in record["combined_meta"]["used"]
 
 
 # ------------------------------------------------------------- navigation
@@ -295,8 +423,10 @@ def test_full_report_prints_a_clean_document():
     # navigation and buttons never go on paper...
     assert ".no-print" in rules
     assert ".doc-actions" in rules
-    # ...and neither does the technical control panel
-    assert ".tech" in rules
+    # ...but the technical block is NOT blanket-hidden any more: it only
+    # exists on the page when the viewer is an administrator, so their
+    # printout has to keep it (and an ordinary reader has none to hide).
+    assert ".tech" not in rules
     # colour that carries meaning (grade pills, score bars) must survive
     assert "print-color-adjust" in rules
 
@@ -308,7 +438,7 @@ def test_results_page_now_has_print_rules():
     assert "@page" in css, "no paper margins defined"
     assert ".report-top nav" in rules      # Dashboard/History/Logout links
     assert ".cta" in rules                 # action buttons
-    assert ".tech" in rules                # technical control panel
+    assert ".tech" not in rules            # role-gated, so keep it
     assert "break-inside" in rules         # cards must not split pages
 
 
@@ -345,9 +475,11 @@ def test_downloaded_report_never_shows_lean_language(client, logged_client,
     analysis_id = _analysis_id(_png_upload(logged_client, "leanfree.png",
                                            (80, 160, 90)))
 
-    body = logged_client.get(f"/report/{analysis_id}/download").data.decode()
+    rv = logged_client.get(f"/report/{analysis_id}/download")
+    assert rv.mimetype == "application/pdf"
+    body = pdf_text(rv.data)
     for banned in ("positive lean", "negative lean", "prompt-pair"):
         assert banned not in body, banned
-    # The honest technical evidence is still recorded in the detail block.
-    assert "openai/clip-vit-base-patch32" in body
-    assert "Technical AI Details" in body
+    # The technical block is hidden for now, in the saved file too.
+    assert "openai/clip-vit-base-patch32" not in body
+    assert "Technical AI Details" not in body

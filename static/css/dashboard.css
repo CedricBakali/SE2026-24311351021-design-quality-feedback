@@ -29,6 +29,67 @@ body {
 
 
 /* =========================
+   BACKGROUND PICTURE
+   static/images/dashboard-bg.jpg, softened so it sits quietly
+   behind the cards: blurred a little and drawn at reduced
+   opacity over the plain page colour.
+
+   It is attached to .dashboard-page, which is the body class of
+   every signed-in shell page - Dashboard, My Designs and Profile -
+   so all three share it. The auth pages use .auth-page and keep
+   their own picture.
+
+   It lives on ::before (not on the body) because blurring the body
+   would blur the text and cards with it.
+
+   Tune the two values below to taste:
+       filter: blur(5px);   -> higher = softer
+       opacity: 0.55;       -> lower  = fainter
+   ========================= */
+
+.dashboard-page::before {
+    content: "";
+
+    position: fixed;
+
+    /* Oversized so the blurred edge never shows on screen. */
+    inset: -30px;
+
+    z-index: -1;
+
+    background:
+        url("../images/dashboard-bg.jpg")
+        center / cover no-repeat;
+
+    filter: blur(5px);
+    opacity: 0.55;
+}
+
+
+/* Flash messages sit directly on the picture, so they carry their
+   own background. History and Profile load pages.css after this
+   file, which restyles the same list there. */
+.flash-list {
+    list-style: none;
+    margin: 0 0 20px;
+    padding: 0;
+}
+
+.flash-list li {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 4px solid #f59e0b;
+    color: #78350f;
+    border-radius: 9px;
+    padding: 11px 15px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+}
+
+
+/* =========================
    DASHBOARD LAYOUT
    ========================= */
 
@@ -337,7 +398,8 @@ body {
 
     padding: 0 42px;
 
-    background: rgba(255, 255, 255, 0.90);
+    /* Clear, so the background picture runs right under it. */
+    background: transparent;
 
     border-bottom: 1px solid #e9ecf2;
 }
@@ -350,7 +412,9 @@ body {
 
     font-size: 8px;
 
-    color: #9ba1ae;
+    /* Darker than before: the bar behind it is now a picture,
+       not an almost-white strip. */
+    color: #4a5568;
 
     font-weight: 700;
 
@@ -413,7 +477,8 @@ body {
 
     font-size: 9px;
 
-    color: #9ca2af;
+    /* Kept readable now that the top bar has no white behind it. */
+    color: #4a5568;
 }
 
 
@@ -1097,3 +1162,20 @@ body {
 .upload-icon svg { width: 20px; height: 20px; }
 .analyse-icon svg { width: 21px; height: 21px; }
 .empty-icon svg { width: 24px; height: 24px; }
+
+/* ---------------------------------------------------------------------------
+   Combined-score statistics. An assessment from before combined scoring has
+   no stored score; it is counted here rather than averaged in as zero.
+   --------------------------------------------------------------------------- */
+.stat-note { font-size: 12px; color: #94a3b8; line-height: 1.5; font-weight: 500; }
+
+/* Quality level pill (combined score bands, not the old A-F grades). */
+.level-badge {
+  display: inline-block; padding: 4px 11px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; background: #f3f4f6; color: #374151;
+}
+.level-excellent         { background: #dcfce7; color: #166534; }
+.level-very-good         { background: #dcfce7; color: #166534; }
+.level-good              { background: #dbeafe; color: #1e40af; }
+.level-fair              { background: #fef3c7; color: #92400e; }
+.level-needs-improvement { background: #fee2e2; color: #991b1b; }

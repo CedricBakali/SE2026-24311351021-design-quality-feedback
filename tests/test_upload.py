@@ -32,9 +32,22 @@ def test_upload_analyze_result_history(logged_client):
     page = logged_client.get(rv.location)
     assert page.status_code == 200
     html = page.data.decode()
-    for needle in ("Strengths", "Weaknesses", "Recommendations",
-                   "Category scores", "Layout", "Visual Hierarchy"):
-        assert needle in html
+
+    # What an ordinary user is shown...
+    for needle in ("Overall Design Score",
+                   "Where this design will work best",
+                   "What is working well",
+                   "things to improve",
+                   "Recommendation"):
+        assert needle in html, needle
+
+    # ...and what they must never be shown: component scores, the eight
+    # principle scores, model explanations and the technical block.
+    for needle in ("Strengths", "Weaknesses", "Category scores",
+                   "Design Quality Score", "AI Aesthetic Opinion",
+                   "Second AI Opinion", "Technical AI Details"):
+        assert needle not in html, needle
+
     history = logged_client.get("/history")
     assert history.status_code == 200
     assert "poster.png" in history.data.decode()

@@ -1,0 +1,37 @@
+@startuml
+title DesignScore - C4 Container Diagram
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Ordinary User" as user
+actor "Administrator" as admin
+
+rectangle "DesignScore Browser Application [Existing]" as browser {
+  rectangle "Jinja HTML/CSS/JS" as web
+}
+
+rectangle "Flask Application [Existing Monolith]" as app {
+  rectangle "Auth and Route Controllers" as routes
+  rectangle "Assessment Services" as services
+  rectangle "CLIP/NIMA Adapters" as ai
+  rectangle "PDF Reporter" as pdf
+  rectangle "SQLite Repository" as repo
+}
+
+database "SQLite" as db
+collections "Upload Files" as files
+rectangle "Pretrained CLIP/NIMA Storage" as models
+
+rectangle "Proposed Production WSGI/Reverse Proxy" as production <<PROPOSED>>
+
+user --> web : Upload/view
+admin --> web : Manage
+web --> routes : HTTP
+routes --> services : Analyse
+routes --> ai : Optional inference
+routes --> pdf : Report
+routes --> repo : Persist/query
+repo --> db : sqlite3
+routes --> files : Store/read
+ai --> models : Load weights
+production .down.> app : proposed hosting
+@enduml

@@ -1,0 +1,41 @@
+@startuml
+title DFD Level 2 - Analysis and Feedback
+footer Assignment token: CB21-G3PN-TG26
+
+rectangle "2.0 Analyse Image Features" as p20 {
+  rectangle "2.1 Decode/RGB/Downscale" as p21
+  rectangle "2.2 Extract Palette/Features" as p22
+  rectangle "2.3 Eight CV Principle Scores" as p23
+  rectangle "2.4 CLIP Inference [optional]" as p24
+  rectangle "2.5 NIMA Inference [optional]" as p25
+}
+
+rectangle "3.0 Generate Feedback" as p30 {
+  rectangle "3.1 Combine Scores" as p31
+  rectangle "3.2 Build Strength/Weakness" as p32
+  rectangle "3.3 Plain Language" as p33
+  rectangle "3.4 Suitability" as p34
+  rectangle "3.5 Assemble Report [PROPOSED COMPOSITE]" as p35
+}
+
+collections "Upload" as upload
+database "Assessment Data" as data
+collections "Region Annotations [PROPOSED]" as annotations
+
+upload --> p21 : Image file
+p21 --> p22 : RGB image
+p21 --> p24 : Resized image [optional]
+p21 --> p25 : Resized image [optional]
+p22 --> p23 : Palette/features
+p23 --> p31 : CV overall/categories
+p24 --> p31 : CLIP 0-100
+p25 --> p31 : NIMA 0-10
+p31 --> p32 : Combined score/level
+p32 --> p33 : Strength/weakness data
+p31 --> p34 : Combined score
+p33 --> p35 : Plain-language sections
+p34 --> p35 : Four suitability outcomes
+p32 --> p35 : Recommendations
+p35 --> data : Save/present
+p35 --> annotations : Proposed region links
+@enduml

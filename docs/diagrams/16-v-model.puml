@@ -1,0 +1,20 @@
+@startuml
+title V-Model - DesignScore Verification Strategy [Reconstructed]
+footer Assignment token: CB21-G3PN-TG26
+
+left to right direction
+rectangle "Requirements\nFR/NFR/SRS" as r1
+rectangle "Architecture\nSystem Design" as r2
+rectangle "Component Design\nServices/Patterns" as r3
+rectangle "Implementation\nFlask/CV/AI/SQLite" as i
+rectangle "Unit/Component Tests\nexisting + proposed" as v3
+rectangle "Integration/System Tests\nFlask routes/reports" as v2
+rectangle "Acceptance/UAT\nstudent and role evidence" as v1
+
+r1 --> r2
+r2 --> r3
+r3 --> i
+i --> v3
+v3 --> v2
+v2 --> v1
+@enduml

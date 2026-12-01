@@ -1,0 +1,34 @@
+@startuml
+title Nassi-Shneiderman - /analyze Main Logic [Existing]
+footer Assignment token: CB21-G3PN-TG26
+
+partition "Main /analyze logic" {
+  :Receive authenticated POST;
+  if (Image field present and filename non-empty?) then (yes)
+    if (Extension allowed and request size <= 10 MiB?) then (yes)
+      :Save UUID-prefixed safe filename;
+      :Decode RGB and downscale;
+      :Assess eight CV principles;
+      :Calculate CV overall and grade;
+      if (CLIP available?) then (yes)
+        :Store CLIP 0-100;
+      else (no)
+        :Mark CLIP unavailable;
+      endif
+      if (NIMA available?) then (yes)
+        :Store NIMA 0-10;
+      else (no)
+        :Mark NIMA unavailable;
+      endif
+      :Combine available components and renormalize;
+      :Assess four intended-use categories;
+      :Persist analysis;
+      :Redirect to result;
+    else (no)
+      :Return upload error;
+    endif
+  else (no)
+    :Return missing-file error;
+  endif
+}
+@enduml

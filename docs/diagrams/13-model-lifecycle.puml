@@ -1,0 +1,46 @@
+@startuml
+title MLOps / Model Lifecycle - Existing and Proposed
+footer Assignment token: CB21-G3PN-TG26
+
+rectangle "Existing: Pretrained Assets" as existing {
+  rectangle "CLIP openai/clip-vit-base-patch32" as clip
+  rectangle "NIMA AVA VGG-16 checkpoint" as nima
+  rectangle "Lazy load/cache" as cache
+  rectangle "CPU inference" as cpu
+  rectangle "Unavailability result" as failsoft
+}
+
+rectangle "Proposed: Governed Lifecycle" as proposed {
+  rectangle "Data Collection\nand Consent" as data
+  rectangle "Human-Rating Dataset\n100+ designs, 3 experts" as rating
+  rectangle "Model Validation" as validate
+  rectangle "Model Registry/Versioning" as registry
+  rectangle "Approval Gate" as approve
+  rectangle "Deployment" as deploy
+  rectangle "Monitoring and Drift" as monitor
+  rectangle "Retraining [future]" as retrain
+  rectangle "Rollback" as rollback
+}
+
+clip --> cache : existing
+nima --> cache : existing
+cache --> cpu : existing
+cpu --> failsoft : existing
+
+data --> rating : proposed
+rating --> validate : proposed
+validate --> registry : if criterion met
+registry --> approve : review evidence
+approve --> deploy : approved artifact
+deploy --> monitor : scores and availability
+monitor --> retrain : drift/fairness threshold
+retrain --> validate : proposed
+monitor --> rollback : regression detected
+rollback --> registry : restore prior version
+
+note bottom of existing
+No project-specific human-rated validation,
+model registry or production MLOps deployment
+is evidenced in the existing repository.
+end note
+@enduml

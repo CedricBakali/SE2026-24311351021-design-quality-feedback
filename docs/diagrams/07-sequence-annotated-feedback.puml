@@ -1,0 +1,56 @@
+@startuml
+title Normal User Upload - Existing Flow with Proposed Annotation Step
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Normal User" as user
+participant "Browser" as browser
+participant "Flask /analyze" as route
+participant "Upload Validator" as validator
+participant "CV Analyzer" as cv
+participant "CLIP" as clip
+participant "NIMA" as nima
+participant "Combined Scorer" as combined
+participant "Suitability" as suitability
+participant "SQLite" as db
+participant "Result Page" as page
+participant "Region Annotator [PROPOSED]" as annotation
+
+user -> browser : Choose image
+browser -> route : POST /analyze
+route -> validator : Check file/extension/size
+validator --> route : Valid image
+route -> route : secure filename + UUID\nsave upload
+route -> cv : Decode/preprocess/analyse
+cv --> route : Eight categories + CV overall
+
+route -> clip : Optional inference
+alt weights/model available
+  clip --> route : CLIP 0-100/factors
+else unavailable
+  clip --> route : unavailable
+end
+
+route -> nima : Optional inference
+alt weights/model available
+  nima --> route : NIMA 0-10
+else unavailable
+  nima --> route : unavailable
+end
+
+route -> combined : Combine available components
+combined --> route : Combined score/level/metadata
+route -> suitability : Read properties + combined score
+suitability --> route : Four intended-use outcomes
+route -> db : Save assessment
+db --> route : analysis_id
+
+route -> annotation : Proposed feedback regions
+annotation --> route : Proposed annotated image copy
+
+route --> browser : Redirect /result/{id}
+browser -> route : GET /result/{id}
+route -> db : Get owned analysis
+db --> route : Stored assessment
+route -> page : Plain result + role-appropriate details
+page --> user : Combined score, appearance,\nsuitability and improvements
+@enduml

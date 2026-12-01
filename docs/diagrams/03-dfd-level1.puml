@@ -1,0 +1,40 @@
+@startuml
+title DFD Level 1 - DesignScore
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Ordinary User" as user
+actor "Administrator" as admin
+
+rectangle "1.0 Authenticate and Authorize" as auth
+rectangle "2.0 Receive and Validate Upload" as upload
+rectangle "3.0 Analyse Image" as analyse
+rectangle "4.0 Combine and Assess Suitability" as combine
+rectangle "5.0 Generate Feedback/Report" as feedback
+rectangle "6.0 Store and Retrieve Assessment" as store
+rectangle "7.0 Administer Users" as adminProc
+
+database "Users" as users
+database "Analyses" as analyses
+database "Design Labels" as labels
+collections "Upload Files" as files
+
+user --> auth : Credentials
+auth --> users : Verify/identify
+auth --> user : Session result
+
+user --> upload : Image
+upload --> files : Save image
+upload --> analyse : Valid image
+
+analyse --> combine : CV/CLIP/NIMA values
+combine --> feedback : Combined/suitability values
+feedback --> store : Assessment presentation record
+store --> analyses : Save/retrieve
+store --> user : Result/report/history
+
+admin --> adminProc : Management request
+adminProc --> users : Read/update/delete
+adminProc --> analyses : Review
+adminProc --> labels : Labelling workflow
+adminProc --> admin : Dashboard information
+@enduml

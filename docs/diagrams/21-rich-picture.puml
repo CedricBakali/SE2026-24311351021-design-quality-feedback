@@ -1,0 +1,30 @@
+@startuml
+title Rich Picture - DesignScore Stakeholder Context
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Ordinary Student" as student
+actor "Teacher" as teacher
+actor "Small-Business Owner" as owner
+actor "Entrepreneur" as entrepreneur
+actor "Lecturer/Supervisor [Stakeholder]" as lecturer
+actor "Professional Designer [Stakeholder]" as designer
+
+rectangle "DesignScore" as app
+rectangle "Concern: Accessibility and low design knowledge" as concern1
+rectangle "Concern: Privacy and account ownership" as concern2
+rectangle "Concern: Honest AI/model limitations" as concern3
+rectangle "Opportunity: Understandable improvement guidance" as opportunity
+rectangle "Constraint: 10 MiB upload, SQLite, 4 GB RAM, 2 Mbps" as constraint
+
+student --> app
+teacher --> app
+owner --> app
+entrepreneur --> app
+lecturer --> app
+designer --> app
+app --> concern1
+app --> concern2
+app --> concern3
+app --> opportunity
+app --> constraint
+@enduml

@@ -1,0 +1,99 @@
+@startuml
+title DesignScore - UML Class Diagram
+footer Assignment token: CB21-G3PN-TG26
+
+class FlaskApp <<existing>> {
+  +analyze()
+  +result()
+  +report()
+  +history()
+}
+
+class AuthGuard <<existing>> {
+  +login_required(view)
+  +admin_required(view)
+}
+
+class AnalysisResult <<existing>> {
+  +overall: int
+  +grade: str
+  +categories
+  +palette
+}
+
+class AnalysisService <<existing>> {
+  +analyze_image(path)
+}
+
+class CLIPAnalyzer <<existing>> {
+  +analyze_with_ai(path)
+}
+
+class NIMAAnalyzer <<existing>> {
+  +analyze_with_nima(path)
+}
+
+class CombinedScorer <<existing>> {
+  +combine(cv, clip, nima)
+}
+
+class FeedbackBuilder <<existing>> {
+  +build_feedback(categories)
+}
+
+class SuitabilityService <<existing>> {
+  +assess_suitability(properties, score)
+}
+
+class DatabaseRepository <<existing>> {
+  +save_analysis()
+  +get_history()
+  +get_analysis()
+}
+
+class PDFReport <<existing>> {
+  +build_pdf(context)
+}
+
+interface AssessmentStrategy <<proposed>> {
+  +score(image, palette): CategoryResult
+}
+
+class AssessmentPipeline <<proposed>> {
+  -strategies: List<AssessmentStrategy>
+  +assess(path): AssessmentResult
+}
+
+interface ReportComponent <<proposed>> {
+  +render(context): ReportSection
+}
+
+class FeedbackComposite <<proposed>> {
+  -components: List<ReportComponent>
+  +render(context): ReportSection
+}
+
+interface ImageAnnotation <<proposed>> {
+  +render(image): Image
+}
+
+class RegionDecorator <<proposed>> {
+  -inner: ImageAnnotation
+  -regions
+  +render(image): Image
+}
+
+FlaskApp --> AuthGuard
+FlaskApp --> AnalysisService
+FlaskApp --> CLIPAnalyzer
+FlaskApp --> NIMAAnalyzer
+FlaskApp --> CombinedScorer
+FlaskApp --> FeedbackBuilder
+FlaskApp --> SuitabilityService
+FlaskApp --> DatabaseRepository
+FlaskApp --> PDFReport
+AnalysisService --> AnalysisResult
+AssessmentPipeline o-- AssessmentStrategy
+FeedbackComposite o-- ReportComponent
+RegionDecorator .up.|> ImageAnnotation
+@enduml

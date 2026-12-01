@@ -1,0 +1,45 @@
+@startuml
+title Control-Flow Graph - /analyze Route [Existing]
+footer Assignment token: CB21-G3PN-TG26
+
+start
+:B1 Receive request;
+if (B2 Authenticated?) then (no)
+  :B3 Redirect login;
+  stop
+else (yes)
+endif
+if (B4 Image present?) then (no)
+  :B5 Missing-file response;
+  stop
+else (yes)
+endif
+if (B6 Extension allowed?) then (no)
+  :B7 Unsupported-file response;
+  stop
+else (yes)
+endif
+:B8 Save safe upload;
+if (B9 CV decode/analysis succeeds?) then (no)
+  :B10 Analysis failure response;
+  stop
+else (yes)
+endif
+:B11 Run CLIP;
+if (B12 CLIP available?) then (yes)
+  :B13 Store CLIP score;
+else (no)
+  :B14 Mark unavailable;
+endif
+:B15 Run NIMA;
+if (B16 NIMA available?) then (yes)
+  :B17 Store NIMA score;
+else (no)
+  :B18 Mark unavailable;
+endif
+:B19 Combine available components;
+:B20 Assess suitability;
+:B21 Save analysis;
+:B22 Redirect result;
+stop
+@enduml

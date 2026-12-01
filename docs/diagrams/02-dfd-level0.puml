@@ -1,0 +1,21 @@
+@startuml
+title DFD Level 0 - DesignScore
+footer Assignment token: CB21-G3PN-TG26
+
+left to right direction
+actor "Ordinary User" as user
+actor "Administrator" as admin
+
+rectangle "DesignScore System" as ds {
+}
+
+database "SQLite" as db
+collections "Upload Files" as files
+
+user --> ds : Account/request/image
+ds --> user : Score, feedback, suitability,\nreport/history
+admin --> ds : Management request
+ds --> admin : Statistics/user information
+ds --> db : Accounts, analyses, labels
+ds --> files : Store/read image
+@enduml

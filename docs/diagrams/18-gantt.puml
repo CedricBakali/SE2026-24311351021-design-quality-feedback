@@ -1,0 +1,15 @@
+@startuml
+title Gantt - Illustrative Future Work Plan [No Actual Dates]
+footer Assignment token: CB21-G3PN-TG26
+
+[Requirements finalisation] lasts 2 days
+[Elicitation plan execution] lasts 10 days
+[Card sort/prototype UAT] lasts 7 days
+[Upload/CSRF security work] lasts 7 days
+[Human-rating dataset/protocol] lasts 20 days
+[Malawian fairness audit] lasts 20 days
+[Load/reliability testing] lasts 10 days
+[Region feedback prototype] lasts 15 days
+[Technical review] lasts 5 days
+[Evidence package finalisation] lasts 5 days
+@enduml

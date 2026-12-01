@@ -1,0 +1,37 @@
+@startuml
+title Proposed Lecturer Review/Override - NOT IMPLEMENTED
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Lecturer [PROPOSED]" as lecturer
+participant "Review UI [PROPOSED]" as ui
+participant "Review API [PROPOSED]" as api
+participant "Authorisation [PROPOSED]" as auth
+participant "Assessment Store [PROPOSED]" as store
+participant "Audit Log [PROPOSED]" as audit
+
+lecturer -> ui : Open submitted assessment
+ui -> api : Request review
+api -> auth : Verify proposed lecturer role
+alt not authorized
+  auth --> api : denied
+  api --> ui : 403
+else authorized
+  auth --> api : authorized
+  api -> store : Read assessment components
+  store --> api : Original score and evidence
+  api --> ui : Review form
+  lecturer -> ui : Enter override + rationale
+  ui -> api : POST override
+  api -> store : Create immutable review record
+  api -> audit : Record reviewer, time, original,\nnew score and reason
+  audit --> api : recorded
+  api --> ui : Review saved
+  ui --> lecturer : Show original and override separately
+end
+
+note over store
+No lecturer role, override field,
+review route or audit log exists
+in the current application.
+end note
+@enduml

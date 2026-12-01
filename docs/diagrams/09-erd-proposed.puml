@@ -1,0 +1,126 @@
+@startuml
+title Proposed Logical ERD - Current Entities Distinguished
+footer Assignment token: CB21-G3PN-TG26
+
+entity "USER [CURRENT]" as user {
+  *id : INTEGER <<PK>>
+  --
+  username
+  email <<unique>>
+  password_hash
+  role
+  is_active
+  created_at
+}
+
+entity "ANALYSIS [CURRENT]" as analysis {
+  *id : INTEGER <<PK>>
+  --
+  user_id : FK
+  filename
+  image_path
+  overall
+  grade
+  palette_json
+  categories_json
+  ai_score
+  nima_score
+  combined_score
+  suitability_json
+  created_at
+}
+
+entity "DESIGN_LABEL [CURRENT]" as label {
+  *id : INTEGER <<PK>>
+  --
+  image_path <<unique>>
+  label
+  score
+  features_json
+  created_at
+}
+
+entity "SUBMISSION [PROPOSED]" as submission {
+  *id : UUID <<PK>>
+  --
+  user_id : FK
+  original_filename
+  storage_uri
+  validation_status
+  retention_state
+  created_at
+}
+
+entity "ASSESSMENT_COMPONENT [PROPOSED]" as component {
+  *id : UUID <<PK>>
+  --
+  analysis_id : FK
+  component_type
+  native_score
+  normalized_score
+  model_artifact_id : FK
+}
+
+entity "FEEDBACK_ITEM [PROPOSED]" as feedback {
+  *id : UUID <<PK>>
+  --
+  analysis_id : FK
+  type
+  category
+  text
+  region_json
+  severity
+}
+
+entity "SUITABILITY_RESULT [PROPOSED]" as suitability {
+  *id : UUID <<PK>>
+  --
+  analysis_id : FK
+  category
+  outcome
+  details
+}
+
+entity "MODEL_ARTIFACT [PROPOSED]" as model {
+  *id : UUID <<PK>>
+  --
+  name
+  version
+  checkpoint_uri
+  validation_status
+  created_at
+}
+
+entity "ASSESSMENT_REVIEW [PROPOSED]" as review {
+  *id : UUID <<PK>>
+  --
+  analysis_id : FK
+  reviewer_id : FK
+  original_score
+  override_score
+  rationale
+  reviewed_at
+}
+
+entity "CONSENT_RECORD [PROPOSED]" as consent {
+  *id : UUID <<PK>>
+  --
+  participant_identifier
+  consent_type
+  consent_status
+  signed_at
+  evidence_uri
+}
+
+user ||--o{ analysis : owns
+user ||--o{ submission : uploads
+submission ||--o| analysis : produces
+analysis ||--o{ component : has
+model ||--o{ component : produced-by
+analysis ||--o{ feedback : has
+analysis ||--o{ suitability : has
+analysis ||--o{ review : may-have
+user ||--o{ review : proposed-reviewer
+consent }o--o{ user : optional-evidence-link
+label }o--o| submission : proposed-training-link
+@enduml

@@ -1,0 +1,22 @@
+@startuml
+title DesignScore - System Context
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Ordinary User" as user
+actor "Administrator" as admin
+actor "Proposed Lecturer/Reviewer" as lecturer <<PROPOSED>>
+
+rectangle "DesignScore Flask Application" as system {
+}
+
+rectangle "Pretrained Model Storage" as modelStorage <<external>>
+rectangle "Local SQLite Database" as db <<external>>
+rectangle "Local Upload Filesystem" as files <<external>>
+
+user --> system : Register/login, upload design,\nview feedback/report/history
+admin --> system : Review statistics/users,\nmanage accounts
+lecturer --> system : Proposed review/override\nNOT IMPLEMENTED
+system --> db : Read/write users and assessments
+system --> files : Store/read uploaded designs
+system --> modelStorage : Load optional CLIP/NIMA weights
+@enduml

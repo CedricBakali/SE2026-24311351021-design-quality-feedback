@@ -1,0 +1,42 @@
+@startuml
+title Data Lineage - Image Assessment Pipeline
+footer Assignment token: CB21-G3PN-TG26
+
+artifact "Original Upload\nPNG/JPG/WEBP/BMP/GIF" as original
+artifact "Safe UUID Filename" as stored
+artifact "RGB Image" as rgb
+artifact "Downscaled Image\nmax 1000 px side" as resized
+artifact "Palette + Features" as features
+artifact "Eight Category Scores" as cv
+artifact "CV Overall + Grade" as cvOverall
+artifact "CLIP 0-100\noptional" as clip
+artifact "NIMA 0-10\noptional" as nima
+artifact "Combined 0-100\nand level" as combined
+artifact "Feedback\nstrength/weakness/actions" as feedback
+artifact "Four Suitability Outcomes" as suitability
+artifact "Stored Assessment\nSQLite JSON/text columns" as record
+artifact "HTML/PDF\nrole-aware presentation" as report
+
+original --> stored : secure_filename + UUID
+stored --> rgb : Pillow decode
+rgb --> resized : downscale
+resized --> features : dominant colours + image measures
+features --> cv : eight rule-based scorers
+cv --> cvOverall : arithmetic mean + grade
+resized --> clip : optional pretrained inference
+resized --> nima : optional pretrained inference
+cvOverall --> combined : 50% default
+clip --> combined : 25% default if available
+nima --> combined : 25% default if available
+combined --> combined : renormalise available weights
+cv --> feedback : category thresholds/actions
+combined --> suitability : quality tier
+resized --> suitability : dimensions/aspect/format/size
+cvOverall --> record : category/palette/grade
+clip --> record : ai_score/factors/model
+nima --> record : native score/model
+combined --> record : combined metadata
+feedback --> record : derived on presentation
+suitability --> record : JSON suitability
+record --> report : owner/admin role
+@enduml

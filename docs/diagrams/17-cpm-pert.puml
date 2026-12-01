@@ -1,0 +1,29 @@
+@startuml
+title CPM/PERT - Remaining Stage Work [Reconstructed, No Completion Dates]
+footer Assignment token: CB21-G3PN-TG26
+
+rectangle "A: Requirements baseline\n1 week" as A
+rectangle "B: Elicitation and consent\n1-2 weeks" as B
+rectangle "C: Human-rating protocol\n2-3 weeks" as C
+rectangle "D: Upload/CSRF/security fixes\n1-2 weeks" as D
+rectangle "E: Region feedback prototype\n2-4 weeks" as E
+rectangle "F: Performance/load environment\n1-2 weeks" as F
+rectangle "G: Eight-hour reliability\n1 day + setup" as G
+rectangle "H: Fairness audit\n2-4 weeks" as H
+rectangle "I: Technical review/UAT\n1-2 weeks" as I
+rectangle "J: Release evidence package\n1 week" as J
+
+A --> B
+A --> C
+A --> D
+A --> E
+B --> I
+C --> I
+D --> F
+D --> G
+E --> I
+F --> G
+G --> I
+H --> I
+I --> J
+@enduml

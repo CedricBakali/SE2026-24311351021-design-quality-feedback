@@ -1,0 +1,41 @@
+@startuml
+left to right direction
+title DesignScore - UML Use-Case Diagram
+footer Assignment token: CB21-G3PN-TG26
+
+actor "Ordinary User" as user
+actor "Administrator" as admin
+actor "Proposed Lecturer/Reviewer" <<PROPOSED>> as lecturer
+
+rectangle "DesignScore" {
+  usecase "Register/Login" as auth
+  usecase "Upload and Analyse Design" as upload
+  usecase "View Combined Result" as result
+  usecase "View Detailed Feedback" as feedback
+  usecase "View Intended-Use Suitability" as suitability
+  usecase "View History" as history
+  usecase "Download PDF Report" as pdf
+  usecase "Manage Users" as manage
+  usecase "View Admin Statistics" as stats
+  usecase "Label Designs [Admin]" as label
+  usecase "Review/Override Score [PROPOSED]" as override
+}
+
+user --> auth
+user --> upload
+user --> result
+user --> feedback
+user --> suitability
+user --> history
+user --> pdf
+
+admin --> stats
+admin --> manage
+admin --> label
+
+lecturer --> override
+
+upload ..> feedback : <<include>>
+upload ..> suitability : <<include>>
+override ..> result : <<extends - proposed>>
+@enduml

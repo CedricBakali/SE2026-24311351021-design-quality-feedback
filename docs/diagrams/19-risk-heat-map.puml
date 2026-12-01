@@ -1,0 +1,17 @@
+@startuml
+title Risk Heat Map - Illustrative DesignScore Risks [No Measured Scores]
+footer Assignment token: CB21-G3PN-TG26
+
+rectangle "LIKELIHOOD ->" as header
+rectangle "Low likelihood: 1" as l1
+rectangle "Medium likelihood: 2" as l2
+rectangle "High likelihood: 3" as l3
+
+rectangle "Impact 3 / High\n3.1 [Medium likelihood]\nNo human-validation evidence\n\n3.2 [Medium likelihood]\nEight-hour/reliability evidence absent" as i3
+rectangle "Impact 2 / Medium\n2.1 [High likelihood]\nIncomplete elicitation evidence\n\n2.2 [Medium likelihood]\nPerformance/load not measured\n\n2.3 [Medium likelihood]\nUpload/file weaknesses" as i2
+rectangle "Impact 1 / Low\n1.1 [Medium likelihood]\nRegion feedback delay\n\n1.2 [Low likelihood]\nDocumentation inconsistency" as i1
+
+header --> l1
+header --> l2
+header --> l3
+@enduml

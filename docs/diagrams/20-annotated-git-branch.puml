@@ -1,0 +1,15 @@
+@startuml
+title Annotated Git Graph - Reconstructed Context [No Fictitious Merge]
+footer Assignment token: CB21-G3PN-TG26
+
+gitGraph
+  commit id: "eab8ecf Initial app"
+  commit id: "48d65d8 UML diagrams"
+  commit id: "561ccc5 Eight principles"
+  commit id: "5f7c5b3 CLIP integration"
+  commit id: "4fe75b2 Combined/PDF/suitability"
+  commit id: "411b27c Admin account deletion"
+  branch stage-docs
+  checkout stage-docs
+  commit id: "Stage 3/4/5 docs [working tree]"
+@enduml

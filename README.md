@@ -13,12 +13,12 @@ A user uploads an image (`PNG, JPG, JPEG, WEBP, BMP, GIF`, max 10 MB). The syste
 
 Results are persisted per-user in SQLite (`app/models/designscore.db`) and viewable via dashboard, result page, and history.
 
-The **Design Quality Score above is never mixed with AI output.** Two further, clearly-separated opinions are shown next to it when available:
+The CV score remains a distinct rule-based result. Two separate pretrained opinions are also available when their models can run:
 
 - **AI Visual Assessment** — zero-shot CLIP (`openai/clip-vit-base-patch32`) scores the image 0–100 against eight plain-language design statements (`app/ai/clip_analyzer.py`).
 - **NIMA aesthetic score** — a VGG-16 trained on the AVA dataset reports aesthetic quality on its **native 0–10 scale** (`app/ai/nima_analyzer.py`).
 
-Both are labelled and reported separately; neither is averaged with the other or with the deterministic score, and no combined weighted total exists anywhere in the code. Model weights (~670 MB total) are fetched on first run into gitignored folders and are never committed.
+Both opinions are labelled separately. The ordinary-user headline combines the available CV, CLIP and NIMA components using the default 50/25/25 weights and renormalizes those weights when a component is unavailable; no missing component is treated as zero. Model weights (~670 MB total) are fetched on first run into gitignored folders and are never committed.
 
 Supporting `app/ai/` (`clip_analyzer.py` and `nima_analyzer.py` — both live; `model_manager.py`, `model_loader.py`, `aesthetic_analyzer.py` — shared loading helpers; `vlm_analyzer.py` — an empty placeholder) and `app/cv/` (`preprocessing.py`, `feature_extraction.py` — shared image helpers) back the core rule-based pipeline.
 
@@ -33,7 +33,7 @@ Supporting `app/ai/` (`clip_analyzer.py` and `nima_analyzer.py` — both live; `
 - Dashboard: total designs, assessments completed, average score, recent assessments — all from the database.
 - Reports: simple-English result page with the Design Quality Score and the AI Visual Assessment kept apart, a collapsible Technical AI Details block, a Full Report, a Print / Save-as-PDF button (`@media print` styles in `result.css` / `report.css`), and a Download Report button that builds a genuine `application/pdf` file with ReportLab - keeping the computer-vision, CLIP and NIMA components separately labelled.
 - Security: hashed passwords, server-side role checks, session-bound CSRF tokens on every form, per-owner access control on `/static/uploads/`, random persisted secret key, debug mode off by default.
-- Tests: `pytest tests/` — 295 tests (analysis, auth, scoring/feedback, upload + isolation, combined scoring, PDF report, suitability, plain language, report wording, CLIP, NIMA real inference, migrations, page rendering, role visibility, security, upload privacy, CSRF, admin account deletion) on an isolated temp DB.
+- Tests: `pytest tests/` — 21 modules. The preserved verbose output in [TEST_RUN_2026-11-30.txt](documentation/TEST_RUN_2026-11-30.txt) lists all 295 tests as passed and ends with the summary `295 passed in 377.78s`. The launching shell separately recorded exit code 0. A Windows cleanup `PermissionError` followed the summary and was not a test failure. The historical preserved output records 286 passed in 324.44 seconds; its exit code and separate failed/skipped counts were not preserved. A separate collection-only check collected 295 cases without executing them. See [the baseline test report](documentation/BASELINE_TEST_REPORT.md).
 
 ## 2. Architecture
 
@@ -90,7 +90,7 @@ app/cv/                 # preprocessing.py, feature_extraction.py (shared image 
 app/ai/                 # clip_analyzer.py + nima_analyzer.py (live), model_manager/model_loader/aesthetic_analyzer (helpers), vlm_analyzer.py (empty)
 app/templates/          # auth/, dashboard/, analysis/result.html + report.html, history/, admin/, profile/, partials/
 static/                 # css/, images/, uploads/ (gitignored)
-tests/                  # conftest.py + 21 test modules (295 tests, isolated temp DB)
+tests/                  # conftest.py + 21 test modules (295 cases; latest verified full run passed all 295)
 ```
 
 ## 6. Data Model (SQLite)
@@ -107,7 +107,7 @@ pip install -r requirements.txt
 python app.py
 # http://127.0.0.1:5000 -> redirects / to auth.login
 python -m pytest tests/ -q
-# 128 passed on an isolated temp DB (real designscore.db untouched)
+# Verified test evidence: 295 passed (377.78 s, latest) and 286 passed (324.44 s, historical); see documentation/BASELINE_TEST_REPORT.md
 ```
 
 The secret key is resolved by `config.resolve_secret_key()`: the `DESIGNSCORE_SECRET` environment variable wins if set, otherwise a random key is generated once and persisted in `.designscore_secret` (gitignored). No hardcoded fallback secret exists. `FLASK_DEBUG=1` is required to enable the interactive debugger; it is off by default.

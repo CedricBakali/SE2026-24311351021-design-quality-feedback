@@ -1,0 +1,28 @@
+@startuml
+title Kano Model - Proposed DesignScore Feature Categories
+footer Assignment token: CB21-G3PN-TG26
+
+rectangle "Must-be [Existing or Required]" as must {
+  rectangle "Account/login and privacy"
+  rectangle "Simple combined score"
+  rectangle "Four suitability outcomes"
+  rectangle "Plain-language improvements"
+}
+
+rectangle "Performance [Implemented/Measurable]" as performance {
+  rectangle "PDF/report quality"
+  rectangle "Upload/feedback response"
+  rectangle "Assessment history"
+}
+
+rectangle "Excitement [Proposed]" as excitement {
+  rectangle "Region-highlighted feedback"
+  rectangle "Lecturer review/override"
+  rectangle "Comparative progress"
+}
+
+rectangle "Indifferent/Not implemented" as indifferent {
+  rectangle "VLM assessment"
+  rectangle "Professional-only workflow"
+}
+@enduml

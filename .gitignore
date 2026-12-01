@@ -22,3 +22,9 @@ venv/
 *.jar
 UML Diagrams/plantuml/
 UML Diagrams/out/
+
+# Captured pytest console output
+pytest_out.txt
+
+# Temporary Microsoft Word lock files
+~$*

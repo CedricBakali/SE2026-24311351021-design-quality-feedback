@@ -1,0 +1,30 @@
+@startuml
+title Submission State Diagram
+footer Assignment token: CB21-G3PN-TG26
+
+[*] --> Selected : user chooses file
+Selected --> Rejected : missing/unsupported/oversized
+Rejected --> [*]
+
+Selected --> Stored : save safe UUID filename [existing]
+Stored --> Analysing : begin CV/preprocessing [existing]
+Analysing --> AnalysisFailed : decode/CV exception [existing]
+AnalysisFailed --> [*]
+
+Analysing --> Assessed : CV result available [existing]
+Assessed --> PartialAssessment : CLIP/NIMA unavailable [existing]
+Assessed --> CompleteAssessment : CLIP/NIMA available [existing]
+PartialAssessment --> Persisted : save partial metadata [existing]
+CompleteAssessment --> Persisted : save components/metadata [existing]
+Persisted --> Presented : redirect to result [existing]
+Presented --> ReportAvailable : HTML/PDF report [existing]
+Presented --> Archived : proposed retention policy
+Presented --> Deleted : user/account deletion
+
+Presented --> ProposedReview : proposed lecturer review
+ProposedReview --> ProposedOverride : override with rationale
+ProposedOverride --> Presented : retain original and override
+
+Deleted --> [*]
+Archived --> [*]
+@enduml

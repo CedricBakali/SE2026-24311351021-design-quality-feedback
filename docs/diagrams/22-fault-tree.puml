@@ -1,0 +1,28 @@
+@startuml
+title Fault Tree - Ordinary User Receives Misleading Assessment
+footer Assignment token: CB21-G3PN-TG26
+
+rectangle "TOP: Misleading assessment delivered" as top
+rectangle "OR: Automated quality score presented as expert truth" as f1
+rectangle "OR: Printing suitability guarantees unavailable DPI/quality" as f2
+rectangle "OR: Missing component silently becomes zero" as f3
+rectangle "OR: Corrupt/renamed upload accepted" as f4
+rectangle "OR: Wrong user's assessment shown" as f5
+
+rectangle "CLIP/NIMA not human-validated" as c1
+rectangle "Print disclaimer missing or unclear" as c2
+rectangle "Combiner/absence bug" as c3
+rectangle "Extension-only validation" as c4
+rectangle "Authorization/privacy bug" as c5
+
+top --> f1
+top --> f2
+top --> f3
+top --> f4
+top --> f5
+f1 --> c1
+f2 --> c2
+f3 --> c3
+f4 --> c4
+f5 --> c5
+@enduml

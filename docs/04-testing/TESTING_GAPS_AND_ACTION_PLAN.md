@@ -6,7 +6,7 @@ No gap below is described as achieved.
 
 | Gap | Evidence needed | Realistic next action |
 |---|---|---|
-| Expert agreement across 100 designs rated by three experts | Ratings protocol, three expert ratings per design, exclusions, pairing, Spearman ≥0.6 | Secure 100-design ethical dataset, recruit experts, collect ratings, run `validate_clip.py` or approved equivalent |
+| Expert agreement across 100 designs rated by three experts | Approved overall-first protocol, three independent holistic ratings per design, exclusions, unique pairing, expert-mean-versus-combined-score Spearman rho and CI, inter-rater reliability | Secure approvals and materials, assemble 100 permitted designs, recruit three experts, collect and preserve ratings, then use a reproducible analysis workflow. `scripts/validate_clip.py` compares supplied ratings with CLIP `ai_score` only and is not the primary C1 calculation. |
 | Malawian cultural fairness | Representative sourced Malawian-design set, fairness question and results, stakeholder review | Define sampling/protection plan and audit systematic score differences/penalties |
 | Resize/recompression consistency | Original/transformed image pairs, transformation matrix, score differences, ±5% proportion | Add a controlled repeatability test set without modifying CV implementation |
 | Eight-hour reliability | Eight-hour soak log, environment, failures, recovery and resource use | Configure an isolated environment and run approved soak test |

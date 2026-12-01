@@ -9,7 +9,7 @@ This top-three selection is a planning priority based on exposure, not a measure
 **Mitigation**
 - Maintain explicit experimental and non-validated labels.
 - Define an expert-rating protocol and ethics/consent approach.
-- Collect a representative set and three expert ratings per selected design.
+- Collect a consented purposive sample and three independent expert ratings per selected design; classify the 70 Malawian-context and 30 international-context (not Malawian-context) designs as mutually exclusive groups, record licence separately, and do not describe the mix as nationally representative.
 - Execute approved statistical analysis and publish limitations.
 
 **Monitoring**

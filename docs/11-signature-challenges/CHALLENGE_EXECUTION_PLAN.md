@@ -26,7 +26,7 @@ No work package below is marked complete. The status column is the single place 
 
 | Challenge | Protocol ready | Instruments ready | Build ready | Blocking dependency | Status |
 |---|---|---|---|---|---|
-| 1 Expert agreement | Yes | Yes | Yes | Three experts, ethics approval, 100-design sample with permissions | NOT STARTED |
+| 1 Expert agreement | Draft — review required | Partial — blank templates only; recruitment and analysis materials not ready | Application exists; study build/database not frozen or prepared | Supervisor approval, ethics/clearance decision, approved participant materials, three experts and 100 permitted designs | NOT STARTED |
 | 2 Actionable feedback | Yes | Yes | Yes | 8–12 ordinary users, ethics approval, three test designs | NOT STARTED |
 | 3 Resize consistency | Yes | Yes | Yes | Supervisor approval of the ±5-point convention; no participants | NOT STARTED |
 | 4 Cultural fairness | Yes | Yes | Partly — the sample does not exist | 64 designs with permissions (minimum 48), expert raters, review panel, ethics approval | NOT STARTED |
@@ -44,7 +44,7 @@ No work package below is marked complete. The status column is the single place 
 | WP2 | **Challenge 3** — masters, variants, scoring, analysis | 30 masters, 270–300 variants, differences table, condition summary, decision record | Student | 2 weeks | WP0, WP1 |
 | WP3 | Expert recruitment and eligibility | Three confirmed experts (plus reserve), declarations, consent | Student | 2–3 weeks | WP0 |
 | WP4 | Expert calibration pilot | Ten calibration ratings, minutes, final rubric wording | Experts + student | 3 days | WP3, WP1 |
-| WP5 | **Challenge 1** — main ratings and scoring | 300 ratings, 100 analyses, paired dataset, correlation results | Experts + student | 3 weeks | WP4, sample frozen |
+| WP5 | **Challenge 1** — main ratings and scoring | 300 locked holistic overall ratings, 2,400 secondary principle ratings, 100 analyses, paired dataset and results | Experts + student | 3 weeks | WP4, approved materials, sample frozen |
 | WP6 | **Challenge 2** — participant sessions | 8–12 session records, transcripts, questionnaires, SUS | Student + participants | 2 weeks | WP0, WP1, three test designs |
 | WP7 | **Challenge 4** — sample assembly and permissions | 64 designs (minimum 48) with metadata and consent | Student | 3–4 weeks | WP0; start early |
 | WP8 | **Challenge 4** — expert rating and audit scoring | Expert ratings, DesignScore export, residuals | Experts + student | 2 weeks | WP7, WP3 |
@@ -59,16 +59,16 @@ No work package below is marked complete. The status column is the single place 
 
 ## 4. Relative schedule
 
-Weeks are relative to approval, not calendar dates. Durations are planning estimates, not commitments.
+Weeks are planning-relative, not calendar dates. WP0 covers protocol preparation and approval decisions. The WP3 bar shows the earliest planned recruitment window only if the required approvals are documented by then; it is not an approval date or a claim that approval exists. Durations are planning estimates, not commitments.
 
 | Week | WP0 | WP1 | WP2 | WP3 | WP4 | WP5 | WP6 | WP7 | WP8 | WP9 | WP10 | WP11 | WP12 |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
 | 0 | ██ | | | | | | | | | | | | |
-| 1 | ██ | ██ | ██ | ██ | | | | ██ | | | | | |
+| 1 | ██ | ██ | ██ | | | | | ██ | | | | | |
 | 2 | | ██ | ██ | ██ | | | | ██ | | | | | |
 | 3 | | | ██ | ██ | | | ██ | ██ | | | | | |
-| 4 | | | | ██ | ██ | | ██ | ██ | | | | | |
-| 5 | | | | | ██ | ██ | ██ | ██ | | | | | |
+| 4 | | | | ██ | | | ██ | ██ | | | | | |
+| 5 | | | | | ██ | | ██ | ██ | | | | | |
 | 6 | | | | | | ██ | ██ | ██ | ██ | | | | |
 | 7 | | | | | | ██ | | ██ | ██ | | | | |
 | 8 | | | | | | ██ | | ██ | ██ | ██ | | | |
@@ -79,7 +79,7 @@ Weeks are relative to approval, not calendar dates. Durations are planning estim
 
 Rules:
 
-- WP3 (recruitment) starts in week 0 even though the first rating is in week 5, because expert availability is the most common cause of slippage.
+- WP3 recruitment may begin only after the required supervisor approval, participant-material approval and ethics/clearance decision are documented. The Week 2 start is an earliest planning window, not an approval date or a claim that approval exists. If any approval is delayed, shift recruitment and dependent work rather than beginning early. Candidate identification and desk preparation may proceed while approvals are pending, without contacting or recruiting experts.
 - WP7 (Malawian sample and permissions) also starts early; obtaining written permission for 64 designs takes longer than scoring them.
 - No analysis begins until the corresponding data collection is complete and the completeness check (Section 8) has passed.
 
@@ -189,7 +189,7 @@ Challenge 3 sits outside this path and should be completed first, because it val
 
 | Item | Typical lead time | Start |
 |---|---|---|
-| Expert confirmation | 2–3 weeks | Week 0 |
+| Expert confirmation | 2–3 weeks | After required approvals are documented |
 | Design permissions (64 designs) | 3–4 weeks | Week 0 |
 | Participant scheduling | 1–2 weeks | Week 1 |
 | Panel scheduling | 1–2 weeks | Before WP8 ends |
@@ -269,8 +269,8 @@ Only the student and supervisor access the raw data. The second coder receives a
 |---|---|---|---|
 | G0 Protocol approval | Are the method, thresholds and instruments approved? | Signed approval sheet | Supervisor |
 | G1 Ethics and consent | Is collection authorised and is consent wording approved? | Ethics decision; approved forms | Supervisor |
-| G2 Pilot | Do the instruments work and do the raters apply them consistently enough to proceed? | Pilot record, rubric changes, minutes | Student + supervisor |
-| G3 Data completeness | Is the dataset complete, reconciled and hashed? | Completeness check table; exclusion log | Student |
+| G2 Pilot | Have three experts completed the 10-design, overall-first calibration using the draft rubric, and has the supervisor approved any necessary wording changes before main ratings? This is a procedural gate, not evidence that the experts agree. | Pilot record, rubric version/change log, minutes and supervisor decision | Student + supervisor |
+| G3 Data completeness | Are there exactly 100 eligible design-level pairs, each with a frozen-build result and one valid overall rating from each of the same three experts; are the separate principle ratings reconciled, missingness and duplicates logged, and source files hashed? | Completeness check, paired dataset, raw rating files, correction/exclusion log and hashes | Student |
 | G4 Analysis reproducibility | Can a second person recompute the headline result from the raw files? | Recalculation by the supervisor or peer; script or spreadsheet | Supervisor |
 | G5 Wording and claims | Does every claim match its evidence and its limitation? | Wording checklist; signed decision records | Supervisor |
 
@@ -280,8 +280,8 @@ No gate may be passed by assertion. Each requires a dated record.
 
 | Dataset | Check |
 |---|---|
-| C1 ratings | 100 designs × 3 experts; no duplicate design; all sheets signed |
-| C1 analyses | 100 rows; every design has one analysis; `combined_meta` parsed |
+| C1 ratings | 100 designs × 3 distinct experts; one locked holistic overall rating per expert-design before Stage B; one separate set of eight principle ratings per expert-design; no duplicate expert-design pair |
+| C1 analyses | 100 rows; every design has one frozen-build analysis; `combined_meta` parsed |
 | C2 sessions | 8–12 records; consent for each; questionnaire and SUS for each |
 | C3 variants | 9 (or 10) per master; hash matches; no missing upload |
 | C4 sample | ≥ 48 designs; ≥ 6 per context; permission for each |
@@ -357,7 +357,7 @@ Update this table as work proceeds. Do not mark a row complete without its evide
 |---|---|---|---|
 | M0 Approved to collect | G0 and G1 passed | PENDING | PENDING |
 | M1 First challenge complete | C3 decision record signed | PENDING | PENDING |
-| M2 Expert data complete | 300 ratings locked and exported | PENDING | PENDING |
+| M2 Expert data complete | 300 overall ratings and 2,400 secondary principle ratings locked; 100 paired analysis rows reconciled and hashed | PENDING | PENDING |
 | M3 User data complete | 8+ sessions and questionnaires filed | PENDING | PENDING |
 | M4 Fairness data complete | Sample, ratings, panel record filed | PENDING | PENDING |
 | M5 Results agreed | G4 passed; headline numbers checked | PENDING | PENDING |
@@ -369,14 +369,22 @@ Update this table as work proceeds. Do not mark a row complete without its evide
 
 ### 13.1 Per challenge
 
-| Challenge | Go when | No-go, report as not measured when |
+| Challenge | Go to collection when | No-go / report as not measured when |
 |---|---|---|
-| 1 | Three experts confirmed, 100 designs permitted, build frozen, ratings locked | Fewer than three experts; fewer than 80 usable designs; ratings not blinded |
+| 1 | Supervisor-approved protocol and rating forms; documented participant-material approval and ethics/clearance decision; 100 permitted designs plus reserves frozen in mutually exclusive groups (70 Malawian-context, 30 international-context designs that do not qualify as Malawian-context); three eligible independent experts confirmed; overall-first workflow and analysis plan prepared; isolated database and build-freeze procedure verified | Any approval or required participant material is missing; fewer than 100 eligible permitted designs can be frozen; fewer than three eligible experts; overall scores cannot be locked before principle prompts; scoring/data procedures are not reproducible |
 | 2 | 8+ participants scheduled, consent approved, three test designs ready | Fewer than 8 completed sessions; no consent; no test designs |
 | 3 | 30 masters ready, build frozen, export verified | Fewer than 20 usable masters; build changing |
 | 4 | 48+ designs permitted, three raters, panel confirmed | Fewer than 48 designs; panel cannot be convened; permissions incomplete |
 
-### 13.2 Stopping rules
+### 13.2 C1 completion and statistical decisions (separate gates)
+
+- **Study completion:** 100 unique designs, each with one stored combined score and one valid Stage A overall rating from each of the same three experts (100 paired design observations and 300 holistic ratings). The 2,400 Stage B principle ratings are secondary. If fewer than 100 complete pairs remain, report the actual n and that the planned study is incomplete; do not impute values or describe the 100-design study as complete.
+- **Observed statistical target:** the primary expert-mean-versus-combined-score Spearman estimate is at least 0.60. A point estimate below 0.60 does not meet the assignment target, irrespective of statistical significance against zero.
+- **Uncertainty:** report the design-level bootstrap 95% confidence interval. If its lower limit is below 0.60, the claim that the population association is at least 0.60 remains inconclusive, even if the sample estimate meets the point target.
+- **Reference reliability:** report ICC(2,1) and ICC(2,3) with intervals. The proposed average-measure criterion, pending supervisor/statistical approval, is ICC(2,3) ≥ 0.75 with lower 95% bound ≥ 0.50. The 0.50 lower bound is permissive and does not establish good reliability. Failure means the expert mean is not accepted as a sufficiently stable reference.
+- **Interpretation:** completion, the correlation target and inter-rater reliability are distinct outcomes. Passing one does not imply passing the others or scientifically validating DesignScore.
+
+### 13.3 Stopping rules
 
 Stop and consult the supervisor if:
 

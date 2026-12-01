@@ -33,19 +33,25 @@ A Spearman coefficient produced from fabricated or simulated ratings would be wo
 |---|---|
 | Expert | A person with a design qualification or at least three years of documented graphic-design practice, independent of the student, who assesses designs under this protocol |
 | Design | One static, two-dimensional graphic artwork supplied as a single image file |
-| Expert rating | The expert's holistic judgement of overall design quality, 0–100, made after rating eight principles but **not** calculated from them |
+| Expert rating | The expert's holistic overall-quality judgement, recorded before any eight-principle prompts are shown; 0–100 and not calculated from the principles |
 | DesignScore result | The stored `combined_score` for that design, 0–100, produced by the frozen build |
 | Agreement | Monotonic association between expert ratings and DesignScore results, measured by Spearman's rank correlation coefficient (rho) |
 | Target | rho ≥ 0.60 on the primary analysis |
-| Primary analysis | Expert mean rating versus combined score, n = 100 designs |
-| Secondary analyses | Per-expert rho; expert mean versus CV overall, CLIP, NIMA separately; inter-rater reliability; sensitivity analyses |
+| Unit of analysis | One design; the mean of its three independent overall ratings is paired with its one stored `combined_score` |
+| Primary analysis | Spearman rho between the expert mean and combined score, with 95% confidence interval; target sample n = 100 designs |
+| Inter-rater reliability | ICC(2,1) and ICC(2,3), absolute-agreement model, with 95% confidence intervals |
+| Secondary analyses | Per-expert rho; expert mean versus CV overall, CLIP and NIMA separately; sensitivity analyses |
 
-**The criterion is met only if the primary rho is at least 0.60 and the full calculation, confidence interval and data are recorded in this pack.**
+The assignment's **point-estimate target remains rho ≥ 0.60**. Report the estimate and 95% confidence interval. A point estimate at or above 0.60 is an observed sample result, not proof that the population association is at least 0.60. Inferential support for that stronger statement requires the lower bound of the 95% interval to be at least 0.60. Do not lower the target if that condition is not met.
 
-Two interpretation choices must be confirmed with the supervisor before data collection and are marked accordingly:
+Keep study completion separate from statistical success:
 
-- **PENDING SUPERVISOR APPROVAL — unit of analysis.** The design is the unit, not the expert. Each design contributes one paired observation (expert mean, DesignScore). Analysing 300 expert-design pairs as if independent would overstate precision.
-- **PENDING SUPERVISOR APPROVAL — strength of evidence.** The primary decision uses the point estimate against 0.60. A robustness rule may additionally require the lower 95% confidence bound to be at least 0.50. The rule must be fixed before analysis and reported either way.
+- **Study complete:** 100 unique included designs each have one valid frozen-build system result and one overall rating from each of the same three experts (100 design-level pairs; 300 expert-design rating records). Any shortfall is reported; missing values are not imputed to make the sample appear complete.
+- **Observed target reached:** the sample estimate is rho ≥ 0.60. The confidence interval must accompany it; if its lower bound is below 0.60, evidence that the underlying association reaches the target remains inconclusive.
+- **Proposed inter-rater reliability criterion, pending supervisor/statistical approval:** ICC(2,3) point estimate ≥ 0.75 and lower 95% confidence bound ≥ 0.50. Report ICC(2,1) as well. If the criterion is not met, do not treat the panel mean as a sufficiently stable reference. These are planned decision rules, not results.
+- **No scientific-validation claim:** even if the above criteria are met, this purposive one-sample agreement study does not scientifically validate DesignScore or establish accuracy, calibration, causation or generalisability.
+
+The unit of analysis is the design, not the expert. Treating 300 expert-design records as 300 independent pairs would overstate precision.
 
 ---
 
@@ -69,19 +75,22 @@ The combined score also maps to a fixed quality band: 85–100 Excellent, 70–8
 
 The assignment asks whether DesignScore's assessment agrees with expert judgement. The assessment an ordinary user receives is the combined score and its band, not the CV mean and not CLIP in isolation. Challenge 1 therefore tests the combined score as the primary object.
 
-Component correlations are still calculated, for two reasons: they show which part of the blend drives agreement, and they prevent a misleading global claim if, for example, the CV component agrees while CLIP does not.
+Component correlations are planned secondary analyses, not substitutes for the primary comparison. They can describe which component is associated with expert ratings, but do not validate the combined score or establish that a component is an appropriate measure of design quality.
 
 ### 3.3 What the existing validation scaffold can and cannot do
 
 `scripts/validate_clip.py`:
 
 - reads a CSV keyed by `analysis_id` or `filename` with a `rating` or `score` column;
-- averages multiple ratings for the same image, then computes Spearman and Pearson correlation with a bootstrap percentile confidence interval;
+- groups supplied rows by the chosen image key and takes the arithmetic mean of all supplied rating values for that key; its optional `rater` column is not used to verify rater identities, count unique experts or detect duplicate expert-design ratings;
+- joins those per-image means to non-null `analyses.ai_score` values (the stored CLIP estimate), then computes Spearman rho and Pearson r, each with a percentile-bootstrap 95% confidence interval;
 - exits with an explanatory error when the file, the column or the pairs are absent;
 - requires at least five pairs;
-- correlates human ratings with **`analyses.ai_score`**, the CLIP estimate only.
+- correlates human ratings with **`analyses.ai_score`**, the CLIP estimate only; when filenames are used, duplicate stored filenames can be ambiguous, so C1 should use `analysis_id`.
 
-It cannot calculate the Challenge 1 primary result because it does not read `combined_score`, does not compute an expert mean across raters in the required form, and does not report per-expert coefficients. The scaffold is nevertheless useful: its rank and bootstrap functions define the intended calculation, and it demonstrates the project's no-fabrication stance.
+The script does mechanically average all supplied rows for an image, but it does not enforce three distinct experts or one rating per expert and design, preserve per-expert comparisons, or produce the protocol's quality-checked expert-mean dataset. It does **not** read or compare `combined_score`, CV `overall`, NIMA `nima_score` or the eight principle scores, and it does not calculate inter-rater reliability. The test file `tests/test_validation_script.py` uses synthetic fixtures to check script behaviour; these are software tests, not expert ratings or study results. No C1 sample, rating file or result is present.
+
+Therefore, `validate_clip.py` can only support a secondary CLIP-versus-supplied-ratings comparison, after checking the supplied data. C1's primary expert-mean-versus-combined-score analysis and ICC require a separate, reproducible calculation workflow over the verified paired dataset.
 
 **Do not report a `validate_clip.py` output as the Challenge 1 result.**
 
@@ -92,10 +101,11 @@ It cannot calculate the Challenge 1 primary result because it does not read `com
 | Requirement | This protocol's response |
 |---|---|
 | At least three experts | Three experts minimum; a fourth reserve expert is recommended in case one withdraws |
-| 100 design samples | 100 included designs, stratified by purpose and format, with a documented inclusion and exclusion record |
-| Compare expert assessments with DesignScore assessments | One paired observation per design: expert mean versus stored combined score |
+| 100 design samples | 100 included designs, stratified by purpose, format and origin, with a documented inclusion and exclusion record |
+| Independent expert assessment | Three experts first provide a holistic overall rating for each design before seeing the eight principle prompts; principle ratings follow and cannot change the locked overall rating |
+| Compare expert assessments with DesignScore assessments | One paired observation per design: arithmetic mean of the three overall ratings versus stored combined score |
 | Spearman rank correlation | Spearman's rho, with a 95% bootstrap confidence interval and a documented tie correction |
-| Target at least 0.6 | Primary decision rule: rho ≥ 0.60 |
+| Target at least 0.6 | Keep rho ≥ 0.60 as the sample point-estimate target; report the 95% interval and do not claim the population threshold is established unless its lower bound is also ≥ 0.60 |
 
 Nothing in the assignment requires the experts to use DesignScore's eight principles. The rubric below asks for an overall judgement and records principle-level judgements only to support diagnosis and the secondary analysis.
 
@@ -111,7 +121,7 @@ Nothing in the assignment requires the experts to use DesignScore's eight princi
 
 **What the design cannot show:** that the score is *correct*, that it would agree with other experts elsewhere, that it causes better design decisions, or that a design scoring 80 is twice as good as one scoring 40. Correlation is not accuracy, calibration or validity in the strong sense.
 
-**Population and sampling frame:** completed static graphic designs in common use in Malawi — student work, small-business promotion, community and public-information material, event material and organisational communication. Designs are sampled purposively within strata (Section 6), not randomly, because no complete sampling frame of Malawian designs exists.
+**Population and sampling frame:** the study focuses on designs relevant to Malawian student, small-business, community, public-information, event and organisational contexts. The proposed sample is purposive and has two mutually exclusive groups: 70 Malawian-context designs and 30 international-context comparison designs. A design created for a Malawian audience or context belongs to the Malawian-context group regardless of its licence. A design belongs to the international group only when its origin/context is international and it does not qualify as Malawian-context. Record origin/context and licence status as separate attributes; an open licence alone does not make a design international. This is not a probability sample of Malawi's design population, and the pooled result cannot be generalised as a national estimate.
 
 **Blinding:** experts rate before they see any DesignScore output. DesignScore is run after the ratings are locked. This removes anchoring and criterion contamination.
 
@@ -123,7 +133,7 @@ Nothing in the assignment requires the experts to use DesignScore's eight princi
 
 ### 6.1 Target and strata
 
-Target: **100 included designs**, plus up to 10 reserves to replace exclusions discovered after assembly.
+Target: **100 included designs**, plus up to 10 reserves to replace ineligible designs before the rating set is frozen. The required primary analysis has 100 design-level pairs, not 300 independent observations.
 
 | Stratum | Dimension | Target | Rationale |
 |---|---|---:|---|
@@ -139,11 +149,13 @@ Target: **100 included designs**, plus up to 10 reserves to replace exclusions d
 | Purpose | Event or celebration | 15 | Cultural and social use |
 | Purpose | Personal or portfolio | 10 | Individual creator use |
 | Purpose | Civic or community | 10 | Public communication |
-| Origin | Malawian student work | 40 | Project's primary audience |
-| Origin | Malawian business, community or organisation | 30 | Real-world use |
-| Origin | International or openly licensed | 30 | Adds quality range and supports Challenge 4 comparison |
+| Origin/context | Malawian student work | 40 | Project's primary audience |
+| Origin/context | Malawian business, community or organisation | 30 | Real-world use |
+| Origin/context | International-context comparison designs, not qualifying as Malawian-context | 30 | Adds comparison range; record origin/context and licence separately |
 
 Purpose and format are recorded independently; a design may satisfy more than one purpose, in which case the primary purpose stated by its creator is used.
+
+The origin/context strata are mutually exclusive and sum to the 100 included designs. Classify by intended audience/context first: any design created for a Malawian audience or context counts among the 70 Malawian-context designs, regardless of licensing. The 30 comparison designs must have international origin/context and must not qualify as Malawian-context. Record licence status and permission basis separately for every design; an open licence does not determine its origin group. The resulting mixed sample is not nationally representative.
 
 **Range is essential.** If the sample contains only competent designs, the correlation is attenuated by range restriction and the study will understate or overstate agreement for no substantive reason. The sample must include weak, average and strong work. Do not pre-screen for quality using DesignScore.
 
@@ -211,7 +223,7 @@ No expert is named in any analysis file. Names appear only in the consent regist
 
 ### 7.3 Calibration pilot
 
-Before the main study, all three experts rate **10 separate calibration designs** that are not part of the 100. They then meet for up to 45 minutes to compare their use of the rubric. The purpose is to align the meaning of the anchors (what a 40, a 60 and an 80 look like), not to force agreement.
+Before the main study, all three experts rate **10 separate calibration designs** that are not part of the 100. For each calibration design, each expert records and locks the holistic overall rating before seeing the eight principle prompts; principle ratings follow. They then meet for up to 45 minutes to compare their use of the rubric. The purpose is to clarify the anchors, not to force agreement.
 
 Rules for the pilot:
 
@@ -222,7 +234,23 @@ Rules for the pilot:
 
 ### 7.4 The rating rubric
 
-Each expert rates every design on nine dimensions. Eight are principle-level and one is the overall judgement.
+Each expert rates every design in two deliberately separated stages.
+
+**Stage A — holistic overall assessment (first).** The expert sees only the design identifier, its stated purpose and the design itself. No principle names, scores, DesignScore output or other expert ratings are shown. The expert records one whole-number quality rating from **0 to 100** and confidence from **1 (low) to 5 (high)**. Higher values always mean better overall design quality for the stated purpose.
+
+| Overall score anchor | Meaning |
+|---:|---|
+| 0 | Unusable for the stated purpose; the message or design cannot function |
+| 25 | Poor; major changes are needed before use |
+| 50 | Serviceable; communicates at a basic level but needs clear improvement |
+| 75 | Strong; effective and suitable, with only limited improvement needed |
+| 100 | Exceptional; highly effective and professionally credible for its purpose |
+
+Intermediate integer values are permitted. These anchors guide judgement; they are not separate categories or a conversion formula.
+
+The Stage A response is submitted or signed and locked before Stage B is revealed. A paper procedure uses a separate overall-only sheet first; a digital procedure must hide the principle page until the overall response is saved. The expert cannot revise the overall score after seeing the principles. This order reduces priming by the system's eight named dimensions and reduces construct contamination in the primary criterion.
+
+**Stage B — principle-level diagnostic ratings.** Only after Stage A is locked does the expert see and rate the eight principles. These ratings are secondary diagnostic data and must not be used to calculate the overall score.
 
 | Dimension | Anchor at 20 | Anchor at 50 | Anchor at 80 |
 |---|---|---|---|
@@ -234,9 +262,8 @@ Each expert rates every design on nine dimensions. Eight are principle-level and
 | Readability | The message is hard to extract | Readable with effort | The message is understood at a glance |
 | Layout | Composition works against the message | Functional but ordinary | Composition directs attention well |
 | Visual Hierarchy | No clear focal point | A focal point exists but competes | Immediate, intentional order of attention |
-| **Overall quality (0–100)** | Not usable for its stated purpose | Serviceable; would benefit from revision | Strong, fit for purpose, professionally credible |
 
-**Overall is a holistic judgement, not an average.** Experts must not calculate it from the eight principle scores, because doing so would import DesignScore's own aggregation logic and inflate agreement. The sheet states this instruction.
+Principle ratings use the same 0–100 whole-number range, with the displayed 20/50/80 anchors. The overall judgement is holistic, not an average. Experts must not calculate or revise it from the eight principle scores, because that would import DesignScore's aggregation logic and risk inflating agreement.
 
 The design's stated purpose is shown with each design so that "fit for purpose" has meaning. Experts judge the design against that purpose, not against their personal taste.
 
@@ -246,8 +273,9 @@ The design's stated purpose is shown with each design so that "fit for purpose" 
 - A4 colour prints at a consistent size, or a calibrated screen at 100% zoom for wide formats; the medium is recorded.
 - Each session lasts no more than 90 minutes, with a break at 45 minutes.
 - Designs are presented in the expert's randomised order, 25 per block.
-- No DesignScore output, no principle auto-scores and no other expert's sheet is visible.
-- Confidence (1–5) and an optional short comment are recorded per design.
+- The Stage A page contains no principle labels or auto-scores. Stage B is revealed only after the overall response is locked.
+- No DesignScore output or other expert's sheet is visible at either stage.
+- Confidence (1–5) is recorded with the overall rating; an optional short comment is recorded after Stage B.
 
 ---
 
@@ -255,15 +283,45 @@ The design's stated purpose is shown with each design so that "fit for purpose" 
 
 | Step | Action | Output |
 |---|---|---|
-| 1 | Confirm consent, independence declaration and session conditions | Signed T1.2, T1.5 |
-| 2 | Brief the expert on the rubric using the pilot anchors; do not discuss specific main-sample designs | Briefing note |
-| 3 | Rate 25 designs; record nine scores, confidence and comment | T1.4 |
-| 4 | Break for at least 15 minutes | Session log |
-| 5 | Repeat until all 100 are rated across four sessions | Completed T1.4 |
-| 6 | Submit sheets to the student; no changes permitted afterwards | Locked rating file |
-| 7 | Student transcribes into `ratings_E#.csv` and double-checks 10% against the paper sheet | Verified CSV |
+| 1 | Confirm approved consent, independence and confidentiality records, and session conditions | Signed approved forms; T1.5 |
+| 2 | Brief the expert on the overall anchors using the calibration pilot; do not show DesignScore values or discuss main-sample designs | Briefing record |
+| 3 | Present a randomised block of 25 designs with only identifier, purpose and image; collect overall score and confidence | Locked Stage A ratings |
+| 4 | Reveal the eight-principle page only after each corresponding overall rating is locked; collect diagnostic ratings and optional comment | Stage B ratings |
+| 5 | Break for at least 15 minutes; repeat until all 100 designs have been rated | Session log; completed T1.4 |
+| 6 | Submit sheets; no changes after lock except an auditable correction confirmed by the expert before data freeze | Scanned source sheets; locked raw data |
+| 7 | Transcribe with unique rating IDs; second-check all rows or double-enter and reconcile; hash the final file | Verified CSV and audit log |
 
 **Locking:** the paper sheets are scanned and stored; the CSV is hashed. Any later correction is entered in the correction log with the original value retained.
+
+### 8.1 Materials and readiness before recruitment
+
+The repository currently contains a **draft consent-form template (T1.2)** and blank rating/sample templates. It does not contain a verified participant information sheet, approved consent form, expert invitation, eligibility screener, signed independence/confidentiality declaration, real design sample, permissions, expert list or study dataset. These must not be described as completed.
+
+Prepare and obtain approval for the following before inviting experts:
+
+1. Supervisor-approved protocol, data-management plan, retention period and written ethics/clearance decision (including a decision that no formal clearance is required, if applicable).
+2. A plain-language expert information sheet and an approved consent form based on T1.2; invitation, eligibility screener, conflict/independence declaration, confidentiality terms, withdrawal/contact details and separate identity register.
+3. A frozen candidate set of 100 eligible designs plus up to 10 reserves, with creator/rights-holder permission, source and licence records, origin, purpose, dimensions, format, language, file hash and exclusion log.
+4. Final two-stage rating materials: an overall-only page/form, a separate principle page/form revealed only after Stage A is locked, score anchors, expert instructions, and ten separate calibration designs.
+5. Expert-specific randomised order lists with a recorded seed, session schedule, break plan, consistent print/screen setup and a session log.
+6. A pre-specified data dictionary and a tested, auditable calculation workbook or analysis script for the expert mean, `combined_score`, confidence intervals and ICC. `scripts/validate_clip.py` is not that workflow.
+7. An isolated study database, frozen application/version record, secure storage and backup, pseudonymous expert IDs, a separate consent/contact store, and a correction/deviation log.
+
+**Recruitment gate:** do not contact or recruit experts until the supervisor has approved the protocol and the information/consent materials, the required ethics/clearance determination is documented, and the proposed sample and workload can be accurately described to invitees.
+
+### 8.2 Practical execution checklist
+
+- [ ] Confirm supervisor approval and ethics/clearance decision; record approval references and dates.
+- [ ] Finalise and version the participant information sheet, consent, invitation, eligibility screen and independence/confidentiality declaration.
+- [ ] Assemble and permission-check 100 included designs plus reserves; record mixed-origin composition and freeze the sample.
+- [ ] Confirm three eligible experts and a reserve; store names and contact details separately from ratings.
+- [ ] Run the 10-design calibration pilot using the same overall-first order; document rubric edits before main ratings.
+- [ ] Freeze the build, verify the isolated database and export query, and record versions, model availability and weights.
+- [ ] Generate randomised orders and rating forms that conceal the principle prompts until the overall rating is locked.
+- [ ] Collect one overall rating and one set of eight diagnostic ratings per expert-design pair; retain source forms and timestamps.
+- [ ] Reconcile missing/duplicate records without imputation; preserve every correction and disagreement.
+- [ ] Lock and hash raw ratings, system exports and the paired dataset before calculating results.
+- [ ] Compute the primary rho and CI, ICC(2,1) and ICC(2,3), secondary analyses and pre-specified decision status; report limitations and deviations.
 
 ---
 
@@ -322,15 +380,21 @@ ORDER BY id;
 
 ### 10.1 The paired dataset
 
-One row per design. Required columns:
+Maintain an unmodified raw design register and a long-form expert-rating file. The primary paired analysis is then built as one row per design.
+
+**Design-level fields:** `design_id`, original filename, SHA-256, source reference, origin/context group (`Malawian-context` or `international-context`), source country/context, separate `licence_status` and permission/licence reference, primary and secondary purpose, design format/type, original file format, width, height, file size, aspect ratio, language(s), duplicate-check result, inclusion status and any exclusion reason. Keep creator identity/contact details in a separate restricted register.
+
+**Expert-design rating fields:** store one row per expert-design pair in `ratings_E1.csv`, `ratings_E2.csv` and `ratings_E3.csv` (100 rows in each file when complete). Include `rating_id`, `design_id`, pseudonymous `expert_id`, rubric version, session ID, block and presentation order, rating medium, Stage A overall score (integer 0–100), confidence (1–5), Stage A lock time, eight Stage B principle scores, optional comment, Stage B time, missing/duplicate flag and any correction-log reference. Do not put expert names or contact details in these files. There must be exactly one valid Stage A overall rating from each of the same three experts per included design.
+
+The wide paired dataset has one row per design. Required columns:
 
 | Column | Type | Source |
 |---|---|---|
 | `design_id` | text | T1.3 |
 | `analysis_id` | integer | T1.6 |
-| `expert_1` | number or blank | `ratings_E1.csv` |
-| `expert_2` | number or blank | `ratings_E2.csv` |
-| `expert_3` | number or blank | `ratings_E3.csv` |
+| `expert_1` | overall score 0–100 | Raw Stage A rating for E1 |
+| `expert_2` | overall score 0–100 | Raw Stage A rating for E2 |
+| `expert_3` | overall score 0–100 | Raw Stage A rating for E3 |
 | `expert_mean` | number | Calculated |
 | `expert_sd` | number | Calculated |
 | `n_experts` | integer | Calculated |
@@ -348,20 +412,29 @@ One row per design. Required columns:
 ### 10.2 Preparation rules (fixed before analysis)
 
 1. Use the expert **mean** as the primary human rating. Report the median and per-expert values as sensitivity checks.
-2. A design with fewer than two expert ratings is excluded from the primary analysis and reported.
-3. Do not exclude a design because its scores disagree. Exclusions must follow Section 6.3 or a pre-specified data-quality rule.
-4. Do not transform the combined score. It is already 0–100 and discrete; ties are handled by average ranks.
-5. Record every exclusion, with reason, before computing rho.
+2. The primary analysis requires all three pre-specified experts' valid overall ratings for a design. Do not average two ratings and treat them as equivalent to a three-rating mean.
+3. If an overall rating is blank, query the expert once before data lock without showing other ratings or any system score. Do not infer or impute a value. If it remains missing, mark the design incomplete for the primary dataset and report the actual usable n; the 100-design study-completion requirement has not been met.
+4. Do not exclude a design because scores disagree. Exclusions must follow Section 6.3 or a pre-specified technical/data-quality rule.
+5. Do not transform the combined score. It is already 0–100 and discrete; ties are handled by average ranks.
+6. Record every exclusion, correction and reason before computing rho.
+
+### 10.2.1 Duplicate ratings and disagreements
+
+- Enforce one unique `(expert_id, design_id)` row containing the locked Stage A score and its associated Stage B ratings. A duplicate row is not a second rating and must never increase that expert's weight.
+- Compare a suspected duplicate or transcription error with the signed/locked source form. Preserve the original raw file; make any confirmed correction in a dated correction log with old and new values, reason and verifier.
+- Do not average duplicate entries, silently overwrite a score or resolve disagreements by consensus.
+- Experts rate independently and do not see one another's scores. Retain all valid ratings, calculate the pre-specified mean and standard deviation, and report inter-rater reliability. A wide spread or low reliability is a finding, not grounds for removing an expert or design.
+- If an expert withdraws before the main study begins, a pre-qualified reserve may replace them before any main ratings are collected. Do not swap raters part-way through the main sample without supervisor-approved protocol amendment; if one expert cannot complete the set, report the deviation and that the planned 100 complete triplets were not achieved.
 
 ### 10.3 Data integrity checks
 
 | Check | Expected | Action if it fails |
 |---|---|---|
-| Designs in sample | 100 | Reconcile T1.3 against the paired dataset |
-| Expert rows per design | 3 | Investigate missing sheet entries |
-| Analysis rows | 100 | Re-run only the missing upload; never duplicate |
-| Score ranges | 0–100; NIMA 0–10 | Correct transcription error |
-| Duplicate filenames | 0 | Re-upload with the design identifier |
+| Included designs and paired rows | 100 | Reconcile T1.3 against the paired dataset; a smaller set is incomplete |
+| Overall ratings per design | Exactly 3 distinct experts | Query a blank once; no imputation or duplicate counting |
+| System analysis rows | Exactly 100, one per design | Investigate the export; do not duplicate a design to fill a row |
+| Score ranges | All expert and combined values 0–100; NIMA native score 0–10 | Verify the source record and log any confirmed transcription correction; investigate unexpected system values |
+| Pairing key | Unique `design_id` and `analysis_id` mapping | Reconcile against source registers; do not join on filenames because filenames may repeat |
 | Partial combined scores | Recorded count | Keep, and report the sensitivity subset |
 | Missing CLIP or NIMA | Recorded count | Keep; the combined score is still valid under renormalisation |
 
@@ -417,7 +490,7 @@ Negative values are possible and must be reported. A negative rho means the syst
 
 ### 11.5 Why the confidence interval matters
 
-With n = 100 and a point estimate of 0.60, the approximate 95% confidence interval is about **0.46 to 0.71**. The point estimate meets the target, but the interval shows that the true agreement could be materially lower.
+For illustration, with n = 100 and an observed correlation near 0.60, a Fisher-z approximation gives an approximate 95% interval of **0.46 to 0.71**. This is not a result from this project, is not an exact Spearman interval with ties, and is not the final interval method; the pre-specified analysis uses a bootstrap. It illustrates that a point estimate at the assignment threshold can still be compatible with a materially lower population association.
 
 Therefore:
 
@@ -425,10 +498,13 @@ Therefore:
 - never report "rho = 0.6, therefore 60% accurate" — rho is not a percentage of accuracy;
 - state the sample size and the number of pairs actually used;
 - report the bootstrap seed and the number of resamples so the interval is reproducible.
+- treat 100 designs as the assignment sample target, not proof of adequate statistical power or precision. No formal power calculation has established that n=100 can demonstrate a population rho of at least 0.60.
+- distinguish an observed sample estimate `rho ≥ 0.60` from inferential support: if the 95% interval's lower bound is below 0.60, the population-threshold claim remains inconclusive. To claim inferential support for rho ≥ 0.60, require the lower bound to be at least 0.60.
+- if a confirmatory claim is required, conduct a formal sample-size/power analysis before recruitment using a stated alternative effect, alpha and desired power, and revise the sample plan with supervisor approval if feasible. If the assignment fixes n=100, retain that sample and report the uncertainty; do not lower the target after observing results.
 
 ### 11.6 What significance does and does not mean
 
-With n = 100, a rho of 0.60 is far from zero and would be statistically significant at conventional levels. Significance answers "is there an association?" The assignment asks "is the association at least 0.60?" Those are different questions, and only the second is the decision rule.
+A conventional significance test against rho = 0 is not a test of the assignment threshold rho = 0.60. A small p-value against zero would indicate evidence of some association, not that the association reaches 0.60. Report the estimate and its confidence interval against the pre-specified 0.60 target; do not use statistical significance as a substitute for the target decision.
 
 ---
 
@@ -438,7 +514,7 @@ With n = 100, a rho of 0.60 is far from zero and would be statistically signific
 
 1. Compute expert mean per design.
 2. Compute Spearman's rho between `expert_mean` and `combined_score` across 100 designs.
-3. Compute a 95% percentile bootstrap confidence interval: 10,000 resamples, seed recorded, pairs resampled.
+3. Compute a 95% percentile bootstrap confidence interval: 10,000 resamples, seed recorded, resample the 100 design-level expert-mean/combined-score pairs (not the 300 expert-design ratings).
 4. Report n, rho, interval, and the number of tied pairs.
 
 ### 12.2 Secondary analyses
@@ -449,14 +525,22 @@ With n = 100, a rho of 0.60 is far from zero and would be statistically signific
 | Expert mean versus `cv_overall` | Is the rule-based component the source of agreement? | Coefficient with interval |
 | Expert mean versus `ai_score` (CLIP) | Independent AI aesthetic agreement | Coefficient with interval and n where non-null |
 | Expert mean versus `nima_score` | Second AI opinion | Coefficient with interval and n |
-| Inter-rater reliability among experts | Was there a shared standard to agree with? | ICC(2,k) or Kendall's W with interpretation |
+| Inter-rater reliability among experts | Was there a shared standard to agree with? | ICC(2,1) and ICC(2,3), two-way random effects, absolute agreement, with 95% CIs |
 | Pairwise expert rho | Identifies a divergent rater | 3 × 3 matrix |
 | Band agreement | Do the quality bands correspond to expert bands? | Cross-tabulation and simple agreement percentage |
 | Sensitivity: complete cases only | Removes renormalisation effects | rho on designs where all three components contributed |
 | Sensitivity: expert median | Robust to one outlier rater | Coefficient |
 | Sensitivity: excluding one expert at a time | Leave-one-rater-out stability | Three coefficients |
 
-Inter-rater reliability is not optional. If the experts do not agree with each other, a correlation with their mean is difficult to interpret, and the thesis must say so rather than presenting a single favourable number.
+Inter-rater reliability is not optional. For the continuous 0–100 ratings, use the two-way random-effects, absolute-agreement ICC: report single-measure ICC(2,1) and average-measure ICC(2,3), each with a 95% confidence interval. The **proposed** acceptance criterion for the three-expert mean is ICC(2,3) ≥ 0.75 and lower 95% bound ≥ 0.50, subject to supervisor/statistical approval before collection. The 0.75 point estimate is the conventional boundary for good average-measure reliability (Koo & Li, 2016). The 0.50 lower-bound threshold is permissive: it can rule out reliability below the cited poor range, but it does not establish that the true reliability is good. A result meeting these proposed cut-offs must not be described as established or completed evidence of good reliability. If either condition fails, mark panel reliability NOT ACCEPTABLE/UNCERTAIN and do not treat the expert mean as a sufficiently stable reference. With only three experts, reliability precision and generalisation to the wider expert population remain limited. These criteria are proposed study rules, not results.
+
+The primary decision is not a single correlation value alone:
+
+1. **Study completion:** 100 complete design-level pairs from the same three experts and 100 stored combined scores.
+2. **Point-estimate target:** observed primary rho ≥ 0.60. If below, the assignment target is not met.
+3. **Uncertainty:** report the 95% interval. If its lower limit is below 0.60, state that evidence for a population association at least 0.60 is inconclusive, even when the point estimate is at or above 0.60.
+4. **Rater reliability:** apply the ICC(2,3) acceptance rule above. If it fails, do not claim the expert mean provides an adequate reference.
+5. **Claim boundary:** no outcome from this one purposive sample alone constitutes scientific validation of DesignScore.
 
 ### 12.3 Pre-specified reporting rules
 
@@ -486,14 +570,14 @@ If rho is below 0.60, the analysis should identify where the ordering differs be
 |---|---|---|---|
 | Small expert panel (3) | Statistical conclusion | A single idiosyncratic rater moves the mean | Report per-expert values; recruit a fourth reserve; report inter-rater reliability |
 | Experts share the student's design education | Construct | Shared assumptions inflate agreement | Recruit at least one practitioner outside the institution; document training |
-| Experts see the eight principle names | Construct | Principle labels may prime a DesignScore-like decomposition | Present the rubric as quality dimensions without showing system scores |
+| Experts see the eight principle names | Construct | Seeing dimensions before the primary judgement could prime a DesignScore-like decomposition | Lock the holistic Stage A judgement before displaying any principle names; keep principle ratings secondary |
 | Range restriction | Statistical conclusion | Homogeneous quality weakens rho | Sample weak, average and strong designs across strata |
 | Ties in integer scores | Statistical conclusion | The simple formula misstates rho under ties | Average ranks and Pearson-on-ranks |
 | Fatigue and drift | Internal | Later designs rated differently | Four blocks, 90-minute cap, randomised order, comment field |
 | Anchoring on the first designs | Internal | Early impressions set a standard | Randomised order per expert; calibration on separate designs |
 | Halo effect | Construct | One salient feature drives all eight ratings | Independent rating of dimensions; confidence field; pilot discussion |
 | Criterion contamination | Construct | Experts may have used DesignScore before | Independence declaration; rating before scoring; no outputs shown |
-| Sample not representative of Malawi | External | Results generalise only to the sample | Describe the sample precisely; avoid national claims; Challenge 4 widens context coverage |
+| Mixed purposive sample | External | The proposed set has 70 Malawian-context designs and 30 international-context designs that do not qualify as Malawian-context; licence does not determine group | Record mutually exclusive origin/context group and separate licence status; describe the pooled result as applying only to this sample and avoid national claims |
 | Single scoring environment | External | Model versions and hardware differ elsewhere | Record commit, weights, runtime; state the environment in every table |
 | Model availability drift | Internal | Some designs scored with two components | Record `combined_meta`; report complete-case sensitivity |
 | Researcher transcription error | Internal | A mistyped score changes a rank | Double entry of 10%; hash the CSV; keep paper sheets |
@@ -503,7 +587,7 @@ If rho is below 0.60, the analysis should identify where the ordering differs be
 
 ## 14. Ethics and data protection
 
-- Experts sign an informed consent form covering purpose, voluntariness, withdrawal, confidentiality, storage and reporting.
+- Before recruitment, obtain supervisor approval and document the required ethics/clearance decision. Experts then receive the approved information sheet and consent form and participate only after informed consent. T1.2 is currently a draft template, not an approved or signed form.
 - Experts are identified in analysis files by `E1`, `E2`, `E3` only.
 - Design creators give written permission for their work to be used. Permission covers storage, analysis and anonymous reproduction in the thesis; it does not transfer copyright.
 - Designs showing identifiable people require either consent from those people or anonymisation (blurring) before use.
@@ -521,7 +605,7 @@ If rho is below 0.60, the analysis should identify where the ordering differs be
 | Protocol approval | Student, supervisor | 1 week | This document |
 | Ethics and clearance check | Student | 1–2 weeks | Supervisor approval |
 | Sample assembly and permissions | Student | 3 weeks | Approval |
-| Expert recruitment | Student | 2–3 weeks | Approval; start early |
+| Expert recruitment | Student | 2–3 weeks | Begin only after supervisor approval, participant-material approval and ethics/clearance decision are documented; identify potential candidates and prepare desk materials while approval is pending |
 | Calibration pilot | 3 experts, student | 1 day plus 45-minute meeting | Experts confirmed; sample frozen |
 | Main ratings | 3 experts | 2 weeks (about 8 hours each) | Pilot complete; sheets printed |
 | DesignScore scoring | Student | 3 days | Ratings locked |
@@ -529,7 +613,7 @@ If rho is below 0.60, the analysis should identify where the ordering differs be
 | Analysis | Student | 3 days | Paired dataset |
 | Reporting | Student | 1 week | Analysis |
 
-Total elapsed time is dominated by recruitment and ethics, not by analysis. Start WP3 (recruitment) on the first day.
+Total elapsed time is dominated by approvals and recruitment, not by analysis. Candidate identification and desk preparation may proceed while approvals are pending. Actual expert contact, recruitment, consent and data collection must begin only after supervisor approval, participant-material approval and the required ethics/clearance decision are documented. Do not infer or assume approval dates.
 
 ---
 
@@ -540,7 +624,7 @@ Even a result above 0.60 supports a narrower claim than "DesignScore is trustwor
 1. **Agreement is with three experts on 100 purposively sampled designs**, not with experts in general.
 2. **Spearman measures ordering, not accuracy or calibration.** A system can rank correctly while its absolute scores are systematically too high or too low.
 3. **The AI components are pretrained and unmodified.** No fine-tuning was performed, and agreement does not establish fitness for graphic-design assessment.
-4. **The sample is Malawian and purposive**, so generalisation beyond the described contexts is not supported.
+4. **The sample is mixed and purposive:** 70 Malawian-context designs and 30 international-context designs that do not qualify as Malawian-context. Licence status is recorded separately and does not determine group membership. It is not representative of Malawi or of graphic design generally.
 5. **One build, one environment, one period.** Model or configuration changes may produce different results.
 6. **Correlation does not establish that the feedback improves designs.** That is a separate question, addressed by Challenge 2 and by future impact work.
 
@@ -567,7 +651,7 @@ All templates are blank. No row may be completed with invented information.
 
 I understand that:
 
-- I am being asked to rate 100 graphic designs, plus 10 calibration designs, on overall quality and eight design principles.
+- I am being asked to rate 100 graphic designs, plus 10 calibration designs. For each design, I will lock a holistic overall rating before seeing the separate eight-principle rating page.
 - My participation is voluntary and I may withdraw before the ratings are analysed.
 - My identity will be replaced by an expert identifier in all analysis and reporting.
 - My ratings will be compared with scores produced by a software system; the comparison is of the system, not of me.
@@ -585,22 +669,32 @@ I understand that:
 
 ### T1.3 Design sample register
 
-| Design ID | File name | Original format | Pixels (W×H) | Aspect | Primary purpose | Secondary purpose | Origin category | Language(s) on design | Source reference | Permission reference | Duplicate check | Included (Y/N) | Exclusion reason |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| D001 | | | | | | | | | | | | | |
-| D002 | | | | | | | | | | | | | |
-| … | | | | | | | | | | | | | |
-| D100 | | | | | | | | | | | | | |
+| Design ID | File name | Original format | Pixels (W×H) | Aspect | Primary purpose | Secondary purpose | Origin/context group | Source country/context | Licence status | Language(s) on design | Source reference | Permission reference | Duplicate check | Included (Y/N) | Exclusion reason |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| D001 | | | | | | | | | | | | | | | |
+| D002 | | | | | | | | | | | | | | | |
+| … | | | | | | | | | | | | | | | |
+| D100 | | | | | | | | | | | | | | | |
 
-### T1.4 Expert rating sheet (one per expert per design block)
+### T1.4A Stage A holistic overall rating sheet (one per expert per design block)
 
 Expert ID: ______  Block: ______  Date: ______  Medium: print / screen
 
-| Design ID | Contrast | Color Harmony | White Space | Alignment | Typography | Readability | Layout | Visual Hierarchy | Overall 0–100 | Confidence 1–5 | Fit to stated purpose 1–5 | Comment (optional) | Start time | End time |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
-| | | | | | | | | | | | | | | |
+| Design ID | Stated purpose | Overall quality 0–100 | Confidence 1–5 | Stage A lock time | Expert initials/confirmation |
+|---|---|---:|---:|---|---|
+| | | | | | |
 
-Instruction printed on every sheet: *Rate each dimension independently. The overall score is your holistic judgement; do not calculate it as an average of the eight dimensions.*
+This page must not show the eight principle names, scores, DesignScore output or another expert's ratings. Instruction: *Judge the complete design for its stated purpose. Record your holistic overall score before seeing the separate principle-rating page. Do not calculate it as an average of design dimensions. Once submitted, this overall score is locked.*
+
+### T1.4B Stage B principle-rating sheet
+
+Expert ID: ______  Block: ______  Date: ______  Medium: print / screen
+
+| Design ID | Contrast | Color Harmony | White Space | Alignment | Typography | Readability | Layout | Visual Hierarchy | Comment (optional) | Stage B time |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| | | | | | | | | | |
+
+Instruction: *Complete this page only after the corresponding Stage A overall score is locked. Rate each principle independently. Do not revise the Stage A score.*
 
 ### T1.5 Expert session log
 

@@ -14,7 +14,7 @@ This directory contains the methodology, procedures, instruments and analysis te
 
 | # | Signature Challenge | Assignment target | Document |
 |---|---|---|---|
-| 1 | Expert agreement and scoring trustworthiness | Spearman correlation of at least 0.6 between DesignScore and at least three human experts across 100 designs | [Challenge 1](CHALLENGE_1_EXPERT_AGREEMENT.md) |
+| 1 | Expert agreement and scoring trustworthiness | Sample point-estimate target (assignment target): Spearman rho ≥ 0.60 between the combined score and the mean of three experts' holistic overall ratings across 100 purposively selected designs (70 Malawian-context, 30 international-context designs that do not qualify as Malawian-context); report a 95% CI and inter-rater reliability. Record licence separately from origin/context. | [Challenge 1](CHALLENGE_1_EXPERT_AGREEMENT.md) |
 | 2 | Actionable and understandable feedback | Specific feedback for contrast, alignment, typography and hierarchy, with relevant image regions highlighted; usable by ordinary users | [Challenge 2](CHALLENGE_2_ACTIONABLE_FEEDBACK.md) |
 | 3 | Resize and recompression consistency | Assessed score within ±5 points of the original after resizing or recompression | [Challenge 3](CHALLENGE_3_RESIZE_CONSISTENCY.md) |
 | 4 | Malawian cultural fairness | Audit of Malawian designs for systematic penalties, or documented mitigation | [Challenge 4](CHALLENGE_4_MALAWIAN_CULTURAL_FAIRNESS.md) |
@@ -65,7 +65,7 @@ The following table separates what the system does today from what the challenge
 Consequences that shape the methodology:
 
 - **The combined score is the unit of comparison in Challenges 1 and 3.** It is the number an ordinary user acts on. Component and principle scores are reported alongside it for diagnosis, not substituted for it.
-- **`validate_clip.py` alone cannot execute Challenge 1.** It correlates the stored CLIP score (`analyses.ai_score`) with supplied ratings. The challenge compares the *combined* score with expert ratings, so a read-only SQL export plus a documented correlation calculation is required (Section 9 of Challenge 1).
+- **`validate_clip.py` alone cannot execute Challenge 1.** It groups all supplied ratings by image key, averages them without enforcing distinct experts or duplicate control, and compares that mean only with stored CLIP (`analyses.ai_score`). It does not compare the combined score, calculate ICC, or establish the C1 primary analysis. A verified 100-design paired dataset and separate, reproducible calculation workflow are required.
 - **Region highlighting does not exist.** Challenge 2 therefore evaluates the feedback that exists, and treats region highlighting as a separate, proposed enhancement that must not be described as implemented.
 - **Preprocessing caps images at 1000 px**, which means some resizes are absorbed before analysis. Challenge 3 selects originals so that the effect is observable.
 - **No Malawian design sample exists.** Challenge 4 must assemble one with permission; publicly displayed posters remain copyrighted.
@@ -122,7 +122,7 @@ Every data-collection session must record the following, because scores depend o
 validation/
   challenge_1/
     designs/            D001.png ... D100.png
-    ratings/            ratings_E1.csv, ratings_E2.csv, ratings_E3.csv
+    ratings/            ratings_E1.csv, ratings_E2.csv, ratings_E3.csv (100 expert-design rows each)
     exports/            designscore_export.csv, paired_dataset.csv
     analysis/           results.md, results.csv
   challenge_2/
@@ -174,13 +174,13 @@ WP0  Approvals and ethics  ──┬── WP3  Expert recruitment ── WP4 pi
 |---|---|---|
 | 1 | WP0 approvals, consent wording, data-protection check | Nothing involving people may start before approval. |
 | 2 | WP2 Challenge 3 | Needs no participants; produces early, low-risk evidence and validates the export procedure used by the other challenges. |
-| 3 | WP3 expert recruitment (in parallel with 1–2) | Longest lead time; three experts must be confirmed before the pilot. |
+| 3 | WP3 expert recruitment, after documented approvals | Longest lead time; candidate identification and desk preparation may happen early, but do not contact/recruit experts, seek consent or collect data until supervisor approval, participant-material approval and the ethics/clearance decision are documented. |
 | 4 | WP6 Challenge 2 | Scheduling around participants; independent of expert availability. |
 | 5 | WP4–WP5 Challenge 1 | Requires the frozen build and confirmed experts. |
 | 6 | WP7–WP9 Challenge 4 | Reuses the design sample, expert raters and export procedure. |
 | 7 | WP10–WP12 | Analysis, writing and archival after all raw data exist. |
 
-**Critical path:** ethics approval → expert confirmation → Challenge 1 ratings → analysis. Everything else can proceed alongside it.
+**Critical path:** documented supervisor and participant-material approvals plus ethics/clearance decision → expert recruitment → Challenge 1 calibration and ratings → analysis. Desk preparation can proceed while approvals are pending; expert contact, recruitment, consent and data collection may not start before all required decisions are documented.
 
 **Independent of other people:** Challenge 3, all instrument preparation, the SQL export procedure, the analysis templates and the archival check.
 
@@ -259,12 +259,12 @@ Wording discipline for the thesis:
 
 | Challenge | Protocol | Instruments | Data collected | Analysis | Verdict available |
 |---|---|---|---|---|---|
-| 1 Expert agreement | Complete | Complete | PENDING | PENDING | No |
+| 1 Expert agreement | Draft — requires supervisor/statistical review | Blank templates only; approval and additional materials pending | PENDING | PENDING | No |
 | 2 Actionable feedback | Complete | Complete | PENDING | PENDING | No |
 | 3 Resize consistency | Complete | Complete | PENDING | PENDING | No |
 | 4 Cultural fairness | Complete | Complete | PENDING | PENDING | No |
 
-**No challenge in this pack is complete. The documents are ready for approval and execution.**
+**No challenge in this pack is complete. Challenge 1 is not execution-ready:** its protocol and blank templates require supervisor review, ethics/clearance determination, and preparation of the missing recruitment, consent, design-sample, rating and analysis materials listed in its methodology. Do not recruit experts or report results until those prerequisites are met.
 
 | Version | Date | Change | Author |
 |---|---|---|---|

@@ -53,7 +53,10 @@ def test_app(tmp_db, tmp_path, monkeypatch):
     # cannot import app.py without a cycle), so point that copy at the
     # same temp folder.
     from app.routes import admin as admin_routes
+    from app.routes import training as training_routes
+
     monkeypatch.setattr(admin_routes, "UPLOAD_DIR", str(uploads))
+    monkeypatch.setattr(training_routes, "UPLOADS", str(uploads))
     return module.app
 
 

@@ -12,6 +12,9 @@ tests below switch it back on explicitly and prove three things:
 from __future__ import annotations
 
 import re
+import io
+
+from PIL import Image
 
 TOKEN_RE = re.compile(r'name="csrf_token"\s+value="([^"]+)"')
 
@@ -70,6 +73,23 @@ def test_label_forms_carry_a_token(client):
     client.post("/login", data={
         "email": "root@test.com", "password": "password123",
     })
+
+    # Arrange one real pending design; this makes the Save form render
+    # alongside Undo and Clear All.
+    image_bytes = io.BytesIO()
+    image = Image.new("RGB", (400, 300))
+    image.putdata([
+        (x * 16, y * 16, (x + y) * 8)
+        for y in range(300)
+        for x in range(400)
+    ])
+    image.save(image_bytes, format="PNG")
+    image_bytes.seek(0)
+    upload = client.post("/analyze", data={
+        "image": (image_bytes, "csrf-pending.png"),
+    }, content_type="multipart/form-data")
+    assert upload.status_code == 302
+
     html = client.get("/admin/label/", follow_redirects=True).data.decode()
     assert len(TOKEN_RE.findall(html)) >= 3
 

@@ -37,7 +37,7 @@ jobs:
           set -o pipefail
           python -m pytest -q \
             --tb=short \
-            --duration=0 \
+            --durations=0 \
             -v \
             2>&1 | tee test_output.txt
 

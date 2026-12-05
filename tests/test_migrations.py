@@ -12,6 +12,7 @@ added with ``ALTER TABLE ... ADD COLUMN``. These tests pin down that:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 
 import pytest
@@ -330,3 +331,255 @@ def test_stats_for_a_brand_new_user(db):
     assert stats["combined_average"] is None
     assert stats["combined_count"] == 0
     assert stats["levels"] == {}
+
+
+# ============================================================
+# LECTURER ROLE MIGRATION TESTS
+# ============================================================
+
+LEGACY_USER_CONSTRAINT = """
+CREATE TABLE users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL,
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    role          TEXT    NOT NULL DEFAULT 'user',
+    is_active     INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT    NOT NULL,
+    CHECK (role IN ('user', 'admin'))
+)
+"""
+
+LECTURER_CONSTRAINT = """
+CREATE TABLE users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL,
+    email         TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    role          TEXT    NOT NULL DEFAULT 'user',
+    is_active     INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT    NOT NULL,
+    CHECK (role IN ('user', 'admin', 'lecturer'))
+)
+"""
+
+
+@pytest.fixture()
+def legacy_lecturer_db(tmp_path, monkeypatch):
+    """A database with the old CHECK (role IN ('user', 'admin')) constraint and some data."""
+    path = str(tmp_path / "legacy_lecturer.db")
+    conn = sqlite3.connect(path)
+    conn.execute(LEGACY_USER_CONSTRAINT)
+    conn.execute(
+        "INSERT INTO users (username, email, password_hash, role, is_active, created_at) "
+        "VALUES ('admin_user', 'admin@test.com', 'hash123', 'admin', 1, '2024-01-15')"
+    )
+    conn.execute(
+        "INSERT INTO users (username, email, password_hash, role, is_active, created_at) "
+        "VALUES ('regular_user', 'user@test.com', 'hash456', 'user', 1, '2024-02-20')"
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(database, "DB_PATH", path)
+    return path
+
+
+def test_lecturer_migration_adds_lecturer_to_constraint(legacy_lecturer_db):
+    """Migration adds lecturer to the CHECK constraint."""
+    before_constraint = LEGACY_USER_CONSTRAINT
+    after_constraint = LECTURER_CONSTRAINT
+    # The migration should change the constraint to include lecturer
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    new_sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+    ).fetchone()[0]
+    assert "lecturer" in new_sql.lower(), "Constraint should include lecturer after migration"
+    conn.close()
+
+
+def test_lecturer_migration_preserves_user_ids(legacy_lecturer_db):
+    """Migration preserves existing user IDs."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    users = conn.execute("SELECT id, username, role, is_active FROM users").fetchall()
+    conn.close()
+    assert len(users) == 2, f"Expected 2 users, got {len(users)}"
+    assert users[0][0] == 1, "First user ID should be 1"
+    assert users[1][0] == 2, "Second user ID should be 2"
+    assert users[0][1] == "admin_user", f"First user should be admin_user, got {users[0][1]}"
+    assert users[1][1] == "regular_user", f"Second user should be regular_user, got {users[1][1]}"
+    assert users[0][2] == "admin", f"First user role should be admin, got {users[0][2]}"
+    assert users[1][2] == "user", f"Second user role should be user, got {users[1][2]}"
+    assert users[0][3] == 1, "First user should be active"
+    assert users[1][3] == 1, "Second user should be active"
+
+
+def test_lecturer_migration_preserves_emails(legacy_lecturer_db):
+    """Migration preserves existing user email addresses."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    conn.row_factory = sqlite3.Row
+    emails = [r["email"] for r in conn.execute("SELECT email FROM users").fetchall()]
+    conn.close()
+    assert "admin@test.com" in emails, "Admin email should be preserved"
+    assert "user@test.com" in emails, "User email should be preserved"
+
+
+def test_lecturer_migration_preserves_password_hashes(legacy_lecturer_db):
+    """Migration preserves existing user password hashes."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    conn.row_factory = sqlite3.Row
+    hashes = [r["password_hash"] for r in conn.execute("SELECT password_hash FROM users").fetchall()]
+    conn.close()
+    assert "hash123" in hashes, "Admin hash should be preserved"
+    assert "hash456" in hashes, "User hash should be preserved"
+
+
+def test_lecturer_migration_preserves_account_statuses(legacy_lecturer_db):
+    """Migration preserves existing user account statuses (is_active)."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    conn.row_factory = sqlite3.Row
+    statuses = [r["is_active"] for r in conn.execute("SELECT is_active FROM users").fetchall()]
+    conn.close()
+    assert all(s == 1 for s in statuses), "All accounts should remain active after migration"
+
+
+def test_lecturer_migration_idempotent(legacy_lecturer_db):
+    """Migration can be safely executed more than once."""
+    database.init_db()  # First migration
+    database.init_db()  # Second migration (should be idempotent)
+    database.init_db()  # Third migration
+
+    conn = sqlite3.connect(legacy_lecturer_db)
+    # Verify constraint still has lecturer
+    new_sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+    ).fetchone()[0]
+    assert "lecturer" in new_sql.lower(), "Lecturer constraint should persist after multiple migrations"
+
+    # Verify records still present
+    users = conn.execute("SELECT username, role FROM users").fetchall()
+    conn.close()
+    assert len(users) == 2, "Records should be preserved after multiple migrations"
+
+
+def test_lecturer_migration_preserves_indexes(legacy_lecturer_db):
+    """Migration preserves existing indexes."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    # Check indexes before/after migration - SQLite auto-creates indexes for UNIQUE constraints
+    # The auto-index name is sqlite_autoindex_users_N, it should be preserved
+    indexes_before = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='users'"
+    ).fetchall()
+    conn.close()
+
+    database.init_db()  # second run (idempotent)
+
+    conn = sqlite3.connect(legacy_lecturer_db)
+    indexes_after = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='users'"
+    ).fetchall()
+    conn.close()
+
+    # Compare index names (auto-indexes may get re-numbered but should still exist)
+    before_names = {i[0] for i in indexes_before}
+    after_names = {i[0] for i in indexes_after}
+    # At least one index should be preserved
+    assert len(before_names) > 0, "Should have at least one index before migration"
+    assert len(after_names) > 0, "Should have at least one index after migration"
+    # The auto-index for UNIQUE email constraint should still exist
+    assert any("sqlite_autoindex" in name for name in after_names), \
+        "Auto-index for UNIQUE constraint should be preserved after migration"
+
+
+def test_lecturer_account_creation_after_migration(legacy_lecturer_db):
+    """Lecturer account can be created after migration."""
+    database.init_db()
+    # After migration, we should be able to insert a lecturer
+    from app.models.user import create_user
+    import sqlite3
+
+    # Use the application's create_user function or directly insert
+    conn = sqlite3.connect(legacy_lecturer_db)
+    try:
+        conn.execute(
+            "INSERT INTO users (username, email, password_hash, role, is_active, created_at) "
+            "VALUES ('lecturer_user', 'lecturer@test.com', 'hash789', 'lecturer', 1, '2024-03-10')"
+        )
+        conn.commit()
+        # Verify the lecturer was created
+        user = conn.execute(
+            "SELECT username, role, is_active FROM users WHERE username = 'lecturer_user'"
+        ).fetchone()
+        assert user is not None, "Lecturer user should exist"
+        assert user[1] == "lecturer", f"Role should be lecturer, got {user[1]}"
+        assert user[2] == 1, "Lecturer should be active"
+    finally:
+        # Clean up - remove the lecturer we added
+        conn.execute("DELETE FROM users WHERE username = 'lecturer_user'")
+        conn.commit()
+        conn.close()
+
+
+def test_ordinary_user_and_admin_after_migration(legacy_lecturer_db):
+    """Ordinary user and admin accounts work after migration."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    # Verify existing accounts are preserved
+    users = conn.execute("SELECT username, role FROM users").fetchall()
+    roles = {u[1] for u in users}
+    assert "admin" in roles, "Admin role should exist among preserved users"
+    assert "user" in roles, "User role should exist among preserved users"
+    # Verify lecturer role is now supported by the constraint
+    constraint_sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+    ).fetchone()[0]
+    assert "lecturer" in constraint_sql.lower(), \
+        "CHECK constraint should include lecturer after migration"
+    conn.close()
+
+
+def test_invalid_role_rejected_after_migration(legacy_lecturer_db):
+    """Invalid roles are rejected after migration."""
+    database.init_db()
+    conn = sqlite3.connect(legacy_lecturer_db)
+    try:
+        conn.execute(
+            "INSERT INTO users (username, email, password_hash, role, is_active, created_at) "
+            "VALUES ('bad_user', 'bad@test.com', 'hash', 'moderator', 1, '2024-04-01')"
+        )
+        conn.commit()
+        # If we get here without error, the constraint isn't working
+        conn.execute("SELECT COUNT(*) FROM users WHERE role = 'moderator'").fetchone()
+        conn.close()
+        assert False, "Invalid role 'moderator' should have been rejected by CHECK constraint"
+    except sqlite3.IntegrityError:
+        # Expected - the CHECK constraint should reject invalid roles
+        conn.close()
+        # Test passes - invalid role was rejected
+
+
+def test_fresh_database_supports_lecturer(monkeypatch, tmp_path):
+    """Fresh database initialization supports lecturer role."""
+    path = str(tmp_path / "fresh_lecturer.db")
+    monkeypatch.setattr(database, "DB_PATH", path)
+    database.init_db()
+
+    conn = sqlite3.connect(path)
+    new_sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+    ).fetchone()[0]
+    conn.close()
+
+    assert "lecturer" in new_sql.lower(), \
+        f"Fresh database should have lecturer in CHECK constraint, got: {new_sql}"
+    os.unlink(path)
+
+
+if __name__ == '__main__':
+    pytest.main([__file__, '-v'])

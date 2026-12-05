@@ -16,7 +16,8 @@ from app.models.user import (
     create_user,
     get_user_by_email,
     get_user_by_id,
-    check_password
+    check_password,
+    is_lecturer
 )
 
 
@@ -53,6 +54,35 @@ def login_required(view):
             session.clear()
             flash("Please log in first.")
             return redirect(url_for("auth.login"))
+
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+# =========================================================
+# LECTURER REQUIRED DECORATOR
+# =========================================================
+
+def lecturer_required(view):
+    """Protect a route so that only lecturers can access it.
+
+    The role is re-read from the database (not trusted
+    from the session) so a demoted lecturer loses access
+    immediately and disabled accounts are blocked.
+    """
+
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+
+        user = get_user_by_id(session.get("user_id"))
+
+        if user is None or not user["is_active"]:
+            flash("Please log in first.")
+            return redirect(url_for("auth.login"))
+
+        if user["role"] != "lecturer":
+            abort(403)
 
         return view(*args, **kwargs)
 
@@ -217,6 +247,14 @@ def login():
             # No admin blueprint registered yet; fall back to dashboard.
             try:
                 return redirect(url_for("admin.dashboard"))
+            except Exception:
+                return redirect(url_for("dashboard.dashboard"))
+
+        if user["role"] == "lecturer":
+            flash("Welcome, Lecturer.")
+            # No lecturer blueprint registered yet; fall back to dashboard.
+            try:
+                return redirect(url_for("lecturer.bp.dashboard"))
             except Exception:
                 return redirect(url_for("dashboard.dashboard"))
 

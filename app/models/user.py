@@ -186,6 +186,7 @@ def get_user_role(user_id: int) -> str | None:
     Possible values:
         user
         admin
+        lecturer
     """
 
     with get_connection() as conn:
@@ -203,6 +204,14 @@ def get_user_role(user_id: int) -> str | None:
             return None
 
         return row["role"]
+
+
+# =========================================================
+# CHECK IF USER IS LECTURER
+# =========================================================
+def is_lecturer(user_id: int) -> bool:
+    """Return True if the user has the lecturer role."""
+    return get_user_role(user_id) == "lecturer"
 
 
 # =========================================================
